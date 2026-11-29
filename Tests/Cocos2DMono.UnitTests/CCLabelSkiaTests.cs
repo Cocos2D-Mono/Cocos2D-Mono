@@ -194,9 +194,6 @@ public class CCLabelSkiaTests
         {
             _suffix = suffix;
             _label = RuntimeHelpers.GetUninitializedObject(typeof(CCLabel));
-            // CCNode's finalizer runs Cleanup, which throws on a node whose constructor never ran,
-            // and ends the test run (C2D-365).
-            GC.SuppressFinalize(_label);
 
             Call("CreateFont", [typeof(string), typeof(float), typeof(CCRawList<char>)],
                 fontName, fontSize, new CCRawList<char>(glyphs.ToCharArray()));

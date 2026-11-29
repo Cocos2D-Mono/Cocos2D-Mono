@@ -14,6 +14,11 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 - **Labels on Linux and macOS are about twice as tall.** `CCLabel` now draws text there at the
   size Windows does, taking the font size in points as Windows always has. A game that chose
   its label sizes on Linux or macOS may want smaller ones.
+- **The garbage collector no longer cleans up nodes.** `CCNode` had a finalizer that called
+  `Cleanup` when the collector collected a node. The engine still cleans up a node removed from
+  its parent, unless `cleanup` is false, and a scene that the director replaces or pops, with
+  all their children. If a `Cleanup` override releases something, call `Cleanup` or `Dispose`
+  before dropping such a node any other way.
 - **MonoGame 3.8.6.1.** The packages now need MonoGame 3.8.6.1 or later, instead of 3.8.5.
   - A game that references a MonoGame package itself, such as `MonoGame.Framework.DesktopGL`
     or `MonoGame.Content.Builder.Task`, must move it to 3.8.6.1 too. With an older one, NuGet
@@ -218,6 +223,13 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   every frame the key was held. The scheduler caught each exception, so only a game that handles
   `CCScheduler.OnUnhandledException` saw them. Now the key deletes nothing, and holding it does
   nothing more, as with any key.
+- A node's `Cleanup` no longer runs on the finalizer thread. `CCNode` had a finalizer that
+  called `Cleanup` once the garbage collector collected a node, so it ran there, alongside the
+  game thread. A subclass's override ran in full each time, even on a node already cleaned up,
+  such as a child removed from its parent. For a node never cleaned up, the base `Cleanup` also
+  read the scheduler's and the action manager's dictionaries there, which isn't safe while the
+  game thread changes them. Collecting a node is cheaper too: waiting for the finalizer thread
+  kept the node, and everything it referenced, alive for at least one more collection.
 
 ### Documentation
 

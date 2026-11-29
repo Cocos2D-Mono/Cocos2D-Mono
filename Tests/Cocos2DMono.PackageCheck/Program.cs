@@ -134,7 +134,8 @@ void Check(string name, Func<string?> body)
 static object NewLabel()
 {
     object label = RuntimeHelpers.GetUninitializedObject(typeof(CCLabel));
-    // CCNode's finalizer runs Cleanup, which throws on a node whose constructor never ran.
+    // In older packages, CCNode has a finalizer. It runs Cleanup, which throws on a node whose
+    // constructor never ran, so suppress it in case EngineVersion names one of them.
     GC.SuppressFinalize(label);
     return label;
 }

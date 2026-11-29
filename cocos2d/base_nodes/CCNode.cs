@@ -920,16 +920,6 @@ public class CCNode : ICCSelectorProtocol, ICCFocusable, ICCTargetedTouchDelegat
     // Whether Cleanup has run since the node was last added to a parent.
     internal bool IsCleanedUp => _cleaned;
 
-    ~CCNode()
-    {
-        //unregisterScriptHandler();
-        Cleanup();
-        if(m_pChildren != null)
-            m_pChildren.Clear();
-        if(m_pChildrenByTag != null)
-            m_pChildrenByTag.Clear();
-    }
-
     public void GetPosition(out float x, out float y)
     {
         x = m_obPosition.X;

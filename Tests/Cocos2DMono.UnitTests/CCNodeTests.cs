@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Cocos2D;
 using cocos2d.base_nodes;
 using Xunit;
@@ -188,6 +189,90 @@ public class CCNodeTests
         finally
         {
             director.GamePadEnabled = directorGamePad;
+        }
+    }
+
+    // The tests below come from C2D-365. CCNode had a finalizer that called Cleanup, so once the
+    // GC collected a node, Cleanup ran on the finalizer thread, alongside the game thread. That
+    // happened to every node, cleaned up or not, and a subclass's override ran in full each time.
+    // Each test checks that the node was collected, so a finalizer would have run.
+    [Fact]
+    public void ANodeCleanedUpAndDropped_IsCleanedUpOnlyOnce()
+    {
+        var cleanups = new List<int>();
+
+        WeakReference node = CleanUpAndDrop(cleanups);
+        Collect();
+
+        Assert.False(node.IsAlive);
+        Assert.Equal([Environment.CurrentManagedThreadId], cleanups);
+    }
+
+    [Fact]
+    public void AChildRemovedWithCleanupAndDropped_IsCleanedUpOnlyOnce()
+    {
+        var parent = new CCNode();
+        var cleanups = new List<int>();
+
+        WeakReference child = AddThenRemoveWithCleanup(parent, cleanups);
+        Collect();
+
+        Assert.False(child.IsAlive);
+        Assert.Equal([Environment.CurrentManagedThreadId], cleanups);
+        GC.KeepAlive(parent); // the parent outlives the child, as a scene does
+    }
+
+    [Fact]
+    public void ANodeDroppedWithoutCleanup_IsNotCleanedUpWhenCollected()
+    {
+        var cleanups = new List<int>();
+
+        WeakReference node = Drop(cleanups);
+        Collect();
+
+        Assert.False(node.IsAlive);
+        Assert.Empty(cleanups);
+    }
+
+    // Not inlined, so no local in a test refers to the node.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference CleanUpAndDrop(List<int> cleanups)
+    {
+        var node = new CleanupRecordingNode(cleanups);
+        node.Cleanup();
+        return new WeakReference(node);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference AddThenRemoveWithCleanup(CCNode parent, List<int> cleanups)
+    {
+        var child = new CleanupRecordingNode(cleanups);
+        parent.AddChild(child);
+        parent.RemoveChild(child, true);
+        return new WeakReference(child);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference Drop(List<int> cleanups) =>
+        new WeakReference(new CleanupRecordingNode(cleanups));
+
+    private static void Collect()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+    }
+
+    // Records the thread that each Cleanup call runs on.
+    private sealed class CleanupRecordingNode(List<int> cleanups) : CCNode
+    {
+        public override void Cleanup()
+        {
+            lock (cleanups)
+            {
+                cleanups.Add(Environment.CurrentManagedThreadId);
+            }
+            base.Cleanup();
         }
     }
 

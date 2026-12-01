@@ -230,6 +230,9 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   read the scheduler's and the action manager's dictionaries there, which isn't safe while the
   game thread changes them. Collecting a node is cheaper too: waiting for the finalizer thread
   kept the node, and everything it referenced, alive for at least one more collection.
+- A `CCTileMapAtlas` no longer throws `ArgumentException` when its `Color` or `Opacity` changes,
+  directly or through an action such as `CCFadeTo` or `CCTintTo`. Both setters rebuild the map's
+  quads, and the rebuild added each tile to an index that already had it.
 
 ### Documentation
 

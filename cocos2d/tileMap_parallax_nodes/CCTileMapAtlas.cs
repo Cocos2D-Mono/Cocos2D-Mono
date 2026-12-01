@@ -181,7 +181,8 @@ public class CCTileMapAtlas : CCAtlasNode
                     {
                         var pos = new CCGridSize(x, y);
                         UpdateAtlasValueAt(pos, value, total);
-                        m_pPosToAtlasIndex.Add(pos, total);
+                        // Not Add: the Color and Opacity setters run this again after the map is built.
+                        m_pPosToAtlasIndex[pos] = total;
 
                         total++;
                     }

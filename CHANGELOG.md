@@ -237,6 +237,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   button has a preferred width and the new background isn't a `CCScale9Sprite`. It gives a
   nine-slice background the button's preferred size, but when the preferred width wasn't 0, it
   cast every background to `CCScale9Sprite` first.
+- Removing a `CCControl`'s handlers with `RemoveTargetWithActionForControlEvent` or
+  `RemoveTargetWithActionForControlEvents` now removes every match. Of two matching handlers
+  next to each other in an event's list, the second stayed and still ran: a handler added
+  twice, for example, or two actions of one target removed with a null action.
 
 ### Documentation
 

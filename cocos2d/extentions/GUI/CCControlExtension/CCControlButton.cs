@@ -778,10 +778,8 @@ public class CCControlButton : CCControl
         
         AddChild(sprite);
 
-        if (_preferredSize.Width != 0 || _preferredSize.Height != 0 && sprite is CCScale9Sprite)
+        if ((_preferredSize.Width != 0 || _preferredSize.Height != 0) && sprite is CCScale9Sprite scale9)
         {
-            var scale9 = ((CCScale9Sprite) sprite);
-
             if (oldPreferredSize.Equals(_preferredSize))
             {
                 // Force update of preferred size

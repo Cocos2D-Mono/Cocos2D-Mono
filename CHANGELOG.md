@@ -233,6 +233,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 - A `CCTileMapAtlas` no longer throws `ArgumentException` when its `Color` or `Opacity` changes,
   directly or through an action such as `CCFadeTo` or `CCTintTo`. Both setters rebuild the map's
   quads, and the rebuild added each tile to an index that already had it.
+- `CCControlButton.SetBackgroundSpriteForState` no longer throws `InvalidCastException` when the
+  button has a preferred width and the new background isn't a `CCScale9Sprite`. It gives a
+  nine-slice background the button's preferred size, but when the preferred width wasn't 0, it
+  cast every background to `CCScale9Sprite` first.
 
 ### Documentation
 

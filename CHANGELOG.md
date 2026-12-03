@@ -4,9 +4,23 @@ All notable changes to Cocos2D-Mono are recorded here. This file was introduced 
 2.5.10; earlier releases are described in their GitHub release notes / git history.
 The project follows [Semantic Versioning](https://semver.org/) where practical.
 
-## Unreleased
+## 2.10.0 - 2026-12-04
+
+A month of fixes, on MonoGame 3.8.6.1. `CCLabel` on Linux and macOS draws text at the size and
+spacing that Windows uses, and every platform now draws all of each glyph, without the stray
+dots, faint edges and cut-off accents that some glyphs had. Loading textures and content on
+another thread, and `CCTask`'s callbacks, no longer race the game thread, and nodes, scenes and
+textures that nothing uses can now be freed. Scroll views clip their content, colour and
+opacity set through a `CCNode` reach layers and labels, and Box2D, animation plists, the focus
+manager, text fields, tile maps and controls each get fixes.
 
 ### ⚠️ Upgrading
+
+Bump the package reference to 2.10.0. No public API went away since 2.9.1, and code built
+against 2.9.1 still runs. The engine's one new nullable annotation, `b2Contact.Create`
+returning `b2Contact?`, stops nothing compiling unless the build treats nullable warnings as
+errors. The move to MonoGame 3.8.6.1 asks more of a game that references MonoGame itself, as
+below. These changes can affect a game:
 
 - **Scroll views clip their content.** A `CCScrollView` or `CCTableView` now draws only what's
   inside its view, as its `ClippingToBounds` property always said it did. A game that relied
@@ -34,6 +48,16 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 - **Mac Catalyst and tvOS from source:** our MonoGame fork is now on MonoGame 3.8.6.1, at a new
   commit. Check the fork out again at the commit that `MONOGAME_FORK_REF` names in
   `.github/workflows/build.yml`, and rebuild its Mac Catalyst or tvOS project.
+- **Some fixes change what existing code does.** Check code that worked around the old
+  behaviour:
+  - Colour and opacity set through a `CCNode` reference, as `CCColorBlendAnimation` sets them,
+    now change a layer or a label.
+  - `CCTask.RunOnScheduler`, `CCTask.RunAsync`'s callback and `CCTextureCache.AddImageAsync`'s
+    callbacks run at the end of the next update, a frame or two sooner than before. `CCTask`'s
+    don't wait while the scheduler's targets are paused.
+  - `CCFocusManager.MenuScrollDelay` is 250 by default instead of 50, and holding a d-pad
+    button moves the focus once every `MenuScrollDelay` milliseconds of game time.
+  - `b2Contact`'s public constructor throws `ArgumentException` for two edge or chain shapes.
 
 ### Changed
 

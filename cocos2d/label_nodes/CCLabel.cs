@@ -33,7 +33,14 @@ public partial class CCLabel : CCLabelBMFont
 
     public static CCTexture2D? m_pTexture;
     private static CCSize _atlasTextureSize = new CCSize(0, 0);
-    
+
+    // How far right and down GetBitmapData moved the glyph it just drew, to keep ink that reaches
+    // back past where the glyph starts, or above the top of its line, inside the bitmap.
+    // InitializeFont takes it off the glyph's offsets, which can then be negative, as a .fnt
+    // file's can. The Android and Apple backends don't move glyphs.
+    private static int _glyphShiftX;
+    private static int _glyphShiftY;
+
     protected static bool m_bTextureDirty = true;
 
     protected string m_FontName = "arial";
@@ -96,6 +103,21 @@ public partial class CCLabel : CCLabelBMFont
         }
     }
 
+    /// <summary>
+    /// Sets the size, in pixels, of the atlas that every <see cref="CCLabel"/> draws its glyphs
+    /// into. The atlas takes the size the next time it's made: for the first label, when it fills
+    /// up and starts again, and after <see cref="CCLabelBMFont.PurgeCachedData"/>. Until a size is
+    /// set, the label that makes the atlas picks one from its font size: 1024 × 1024, 2048 × 1024
+    /// for a size of 80 or more, or 2048 × 2048 for 105 or more. The call does nothing unless both
+    /// sizes are positive.
+    /// </summary>
+    /// <remarks>
+    /// On iOS, Mac Catalyst and tvOS, make both sizes powers of two no bigger than 2048, such as
+    /// 1024 or 2048. Those platforms' GPUs carry texture coordinates as 16-bit floats, which place
+    /// every glyph exactly only at those sizes. Past 2048, some glyphs are drawn a pixel off. At a
+    /// size that isn't a power of two, glyphs can be drawn a fraction of a pixel off, which blurs
+    /// them.
+    /// </remarks>
     public static void SetTTFAtlasTextureSize(float width, float height)
     {
         if (width > 0 && height > 0)
@@ -104,12 +126,28 @@ public partial class CCLabel : CCLabelBMFont
         }
     }
 
+    /// <summary>
+    /// Replaces the atlas that every <see cref="CCLabel"/> draws its glyphs into with a new, empty
+    /// one of this size, in pixels, and disposes the old atlas's texture. To choose the size of
+    /// every atlas the labels make, call <see cref="SetTTFAtlasTextureSize"/> instead.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It doesn't clear the glyphs that labels have already placed. Their places now point into the
+    /// new, empty atlas, so labels made before the call draw blank or wrong text. And while no
+    /// label font is cached, as before the first label, the next label replaces this atlas with
+    /// one of its own.
+    /// </para>
+    /// <para>
+    /// On iOS, Mac Catalyst and tvOS, make both sizes powers of two no bigger than 2048, as for
+    /// <see cref="SetTTFAtlasTextureSize"/>.
+    /// </para>
+    /// </remarks>
     [MemberNotNull(nameof(m_pTexture), nameof(m_pData))]
     public static void InitializeTTFAtlas(int width, int height)
     {
         _width = width;
         _height = height;
-        _depth = 4;
 
         m_pTexture?.Dispose();
         m_pTexture = new CCTexture2D();
@@ -276,12 +314,15 @@ public partial class CCLabel : CCLabelBMFont
             unsafe
             {
                 int stride;
+                _glyphShiftX = 0;
+                _glyphShiftY = 0;
                 byte* pBase = GetBitmapData(s, out stride);
 
                 int minX = w;
                 int maxX = 0;
                 int minY = h;
                 int maxY = 0;
+                bool hasPixels = false;
 
                 for (int y = 0; y < h; y++)
                 {
@@ -291,12 +332,31 @@ public partial class CCLabel : CCLabelBMFont
                     {
                         if (row[x] != 0)
                         {
+                            hasPixels = true;
                             minX = Math.Min(minX, x);
                             maxX = Math.Max(maxX, x);
                             minY = Math.Min(minY, y);
                             maxY = Math.Max(maxY, y);
                         }
                     }
+                }
+
+                // A glyph with no pixels, like a space, takes no room in the atlas. As a space in a
+                // .fnt file does, it has an empty rect, so it draws nothing and only advances. With
+                // a region of its own, it got its one pixel from data, which still held the previous
+                // glyph's pixels, and drew that pixel as a dot.
+                if (!hasPixels)
+                {
+                    var info = GetKerningInfo(chars[i]);
+                    fontConfig.CharacterSet.Add(chars[i]);
+                    fontConfig.m_pFontDefDictionary.Add(chars[i], new CCBMFontConfiguration.CCBMFontDef()
+                    {
+                        charID = chars[i],
+                        rect = CCRect.Zero,
+                        xKern = (int)Math.Ceiling(info.A + info.B + info.C),
+                        xAdvance = (int)Math.Ceiling(info.A + info.B + info.C) + m_FontSpacing
+                    });
+                    continue;
                 }
 
                 w = Math.Max(maxX - minX + 1, 1);
@@ -313,30 +373,28 @@ public partial class CCLabel : CCLabelBMFont
                     }
                 }
 
-                var region = AllocateRegion(w, h);
+                // The atlas samples linearly, so a glyph drawn between pixels takes in the texels
+                // just outside its rect. Packed edge to edge, those were the next glyph's, and
+                // showed as a faint line along the edge. So each glyph gets a transparent texel all
+                // around it.
+                var region = AllocateRegion(w + 2 * GlyphGap, h + 2 * GlyphGap);
 
                 if (region.x >= 0)
                 {
+                    region = new ivec4() { x = region.x + GlyphGap, y = region.y + GlyphGap, width = w, height = h };
+
                     SetRegionData(region, data, w);
 
                     var info = GetKerningInfo(chars[i]);
-                    var regionX = region.x + 0.015f;
-                    var regionWidth = region.width;
-#if ANDROID
-                    regionX = region.x + 0.55f;
-#endif
 
-#if IOS
-                    regionX = region.x + 0.33f;
-                    regionWidth -= 1;
-#endif
-
+                    // The rect is exactly the glyph's pixels. Every platform used to shift or trim
+                    // it to hide the line that the gap now prevents, which cut into the glyph.
                     var fontDef = new CCBMFontConfiguration.CCBMFontDef()
                     {
                         charID = chars[i],
-                        rect = new CCRect(regionX, region.y, regionWidth, region.height),
-                        xOffset = minX,
-                        yOffset = minY,
+                        rect = new CCRect(region.x, region.y, region.width, region.height),
+                        xOffset = minX - _glyphShiftX,
+                        yOffset = minY - _glyphShiftY,
                         xKern = (int)Math.Ceiling(info.A + info.B + info.C),
                         xAdvance = (int)Math.Ceiling(info.A + info.B + info.C) + m_FontSpacing
                     };
@@ -413,11 +471,13 @@ public partial class CCLabel : CCLabelBMFont
         public int height;
     }
 
+    // The transparent texels InitializeFont leaves on each side of a glyph in the atlas.
+    private const int GlyphGap = 1;
+
     private static CCRawList<ivec3> _nodes = new CCRawList<ivec3>();
     private static int _used;
     private static int _width;
     private static int _height;
-    private static int _depth;
     public static int[]? m_pData;
 
     private int Fit(int index, int width, int height)

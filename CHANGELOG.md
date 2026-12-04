@@ -4,6 +4,295 @@ All notable changes to Cocos2D-Mono are recorded here. This file was introduced 
 2.5.10; earlier releases are described in their GitHub release notes / git history.
 The project follows [Semantic Versioning](https://semver.org/) where practical.
 
+## 2.10.0 - 2026-12-04
+
+A month of fixes, on MonoGame 3.8.6.1. `CCLabel` on Linux and macOS draws text at the size and
+spacing that Windows uses, and every platform now draws all of each glyph, without the stray
+dots, faint edges and cut-off accents that some glyphs had. Loading textures and content on
+another thread, and `CCTask`'s callbacks, no longer race the game thread, and nodes, scenes and
+textures that nothing uses can now be freed. Scroll views clip their content, colour and
+opacity set through a `CCNode` reach layers and labels, and Box2D, animation plists, the focus
+manager, text fields, tile maps and controls each get fixes.
+
+### ⚠️ Upgrading
+
+Bump the package reference to 2.10.0. No public API went away since 2.9.1, and code built
+against 2.9.1 still runs. The engine's one new nullable annotation, `b2Contact.Create`
+returning `b2Contact?`, stops nothing compiling unless the build treats nullable warnings as
+errors. The move to MonoGame 3.8.6.1 asks more of a game that references MonoGame itself, as
+below. These changes can affect a game:
+
+- **Scroll views clip their content.** A `CCScrollView` or `CCTableView` now draws only what's
+  inside its view, as its `ClippingToBounds` property always said it did. A game that relied
+  on content drawing outside the view can set `ClippingToBounds` to false.
+- **Labels on Linux and macOS are about twice as tall.** `CCLabel` now draws text there at the
+  size Windows does, taking the font size in points as Windows always has. A game that chose
+  its label sizes on Linux or macOS may want smaller ones.
+- **The garbage collector no longer cleans up nodes.** `CCNode` had a finalizer that called
+  `Cleanup` when the collector collected a node. The engine still cleans up a node removed from
+  its parent, unless `cleanup` is false, and a scene that the director replaces or pops, with
+  all their children. If a `Cleanup` override releases something, call `Cleanup` or `Dispose`
+  before dropping such a node any other way.
+- **MonoGame 3.8.6.1.** The packages now need MonoGame 3.8.6.1 or later, instead of 3.8.5.
+  - A game that references a MonoGame package itself, such as `MonoGame.Framework.DesktopGL`
+    or `MonoGame.Content.Builder.Task`, must move it to 3.8.6.1 too. With an older one, NuGet
+    stops the restore with error NU1605, a package downgrade.
+  - Move the MGCB tools in the game's `.config/dotnet-tools.json` to 3.8.6.1 as well, so its
+    content builds with the same MonoGame. MGCB 3.8.6.1 can't import TIFF images, although its
+    texture importer still lists `.tif` and `.tiff`, so convert any to PNG first.
+  - On WindowsDX, MonoGame no longer brings in `SharpDX.Mathematics`. A game that uses its
+    types, such as `SharpDX.Color4`, must reference that package itself. Earlier versions of
+    Cocos2D-Mono draw WindowsDX labels with it too. So a WindowsDX game that stays on one of
+    them and moves to MonoGame 3.8.6 or later must reference the package as well, or its
+    labels can't load. MonoGame 3.8.5.1 and earlier still bring it in.
+- **Mac Catalyst and tvOS from source:** our MonoGame fork is now on MonoGame 3.8.6.1, at a new
+  commit. Check the fork out again at the commit that `MONOGAME_FORK_REF` names in
+  `.github/workflows/build.yml`, and rebuild its Mac Catalyst or tvOS project.
+- **Some fixes change what existing code does.** Check code that worked around the old
+  behaviour:
+  - Colour and opacity set through a `CCNode` reference, as `CCColorBlendAnimation` sets them,
+    now change a layer or a label.
+  - `CCTask.RunOnScheduler`, `CCTask.RunAsync`'s callback and `CCTextureCache.AddImageAsync`'s
+    callbacks run at the end of the next update, a frame or two sooner than before. `CCTask`'s
+    don't wait while the scheduler's targets are paused.
+  - `CCFocusManager.MenuScrollDelay` is 250 by default instead of 50, and holding a d-pad
+    button moves the focus once every `MenuScrollDelay` milliseconds of game time.
+  - `b2Contact`'s public constructor throws `ArgumentException` for two edge or chain shapes.
+
+### Changed
+
+- **MonoGame 3.8.5 → 3.8.6.1.** MonoGame's fixes in
+  [3.8.6](https://github.com/MonoGame/MonoGame/releases/tag/v3.8.6) and
+  [3.8.6.1](https://github.com/MonoGame/MonoGame/releases/tag/v3.8.6.1) come with it. Among them:
+  - On DesktopGL, clearing the screen or a render texture clears all of it, even while a
+    scissor rectangle is set, as XNA did.
+  - A disposed render target, such as the one behind a `CCRenderTexture`, can be
+    garbage-collected. MonoGame's graphics device could keep a reference to it.
+  - On WindowsDX, MonoGame no longer depends on old .NET Core 2 packages, such as
+    `System.Net.Http` 4.3.4, and it moves to SharpDX 4.2.0.
+
+### Fixed
+
+- Colour and opacity set through a `CCNode` reference now reach a layer, such as a
+  `CCLayerColor`, `CCLayerGradient`, `CCMenu`, `CCLayerMultiplex` or `CCControl`.
+  `CCLayerRGBA` declared its own colour and opacity members instead of overriding `CCNode`'s,
+  so such a call changed values that the layer doesn't draw from. `CCColorBlendAnimation` sets
+  its target's colour that way, so it didn't change a layer either.
+- Colour and opacity set through a `CCNode` reference now reach a `CCLabelBMFont`'s characters,
+  and so a `CCLabel`'s. The label declared its own colour and opacity members instead of
+  overriding `CCNode`'s, so such a call skipped the code that passes them on to the characters.
+  `CCColorBlendAnimation` didn't recolour a label either.
+- `PlistDocument.LoadFromXmlFile` reads a binary plist from a stream that returns fewer bytes
+  than asked for. It read the 8-byte header with a single `Read`, so after a short read it took
+  the plist for XML and threw `XmlException`. Only a custom seekable stream could do that: file
+  and memory streams return the whole header, and a stream that can't seek is copied into
+  memory first. So loading content wasn't affected.
+- A new `CCScrollView` or `CCTableView` clips its content to its view. Creating one set
+  `ClippingToBounds` to true without turning clipping on, so the view drew all of its content,
+  including cells scrolled out of it. A drag that started on one of those cells did nothing,
+  because a scroll view only takes touches inside its view.
+- `CCTextureCache.RemoveUnusedTextures`, `CCSpriteFrameCache.RemoveUnusedSpriteFrames` and
+  `CCSpriteSheetCache.RemoveUnused` remove every entry that nothing else uses. Each kept the
+  last entry it looked at, whether anything used it or not, so the newest texture, frame or
+  sheet was never removed. A scene's own assets are usually the newest, so purging after
+  leaving a scene didn't free them.
+- A node whose actions and scheduled selectors have stopped can be garbage-collected, and its
+  scene with it. `CCScheduler` and `CCActionManager` copied their targets into static arrays
+  on each update and never emptied them, so the last nodes to run an action or a scheduled
+  selector stayed reachable until later updates overwrote their slots. A `CCActionManager`
+  dropped with actions still running kept its targets alive the same way.
+- Scheduling selectors on many nodes at once no longer makes `CCDirector.Update` throw
+  `ArgumentException`. `CCScheduler` copies its timers' targets into an array that grew by
+  doubling only once, so a frame with more than twice as many targets as the array had slots
+  threw: more than 256 at first. `CCScheduler.UnscheduleAll` and
+  `CCActionManager.RemoveAllActions` grew their arrays the same way, and threw for that many
+  targets too.
+- Dropping a `CCActionManager` that still has actions no longer makes other managers skip
+  some nodes' actions for a frame. When the garbage collector finalized the dropped manager,
+  its finalizer called `RemoveAllActions` on the finalizer thread. That copies into the static
+  array that every manager's update walks, then empties it. `CCActionManager` no longer has a
+  finalizer: all it did was remove references between objects that were already unreachable.
+  The director's manager is dropped only when a game replaces it, through
+  `CCDirector.ActionManager` or by calling `CCDirector.Init` again.
+- Loading textures with `CCTextureCache.AddImageAsync` no longer races the game thread.
+  - The loading thread scheduled each load's callback itself, while the game thread's update
+    walked the same timers without a lock, so a callback could be lost. Callbacks now run on
+    the game thread at the end of the next update, a frame sooner than before.
+  - Only `AddImage` took the cache's lock, so looking up, removing or purging textures during
+    a load raced the loading thread's writes. Every method that reads or changes the cache
+    now takes it.
+  - A load requested just as the loading thread finished could wait forever, along with
+    every load after it.
+- `CCLabel` draws all of its text on Linux and macOS, at the size and spacing that Windows uses.
+  - The font size was taken in pixels, where Windows takes points, and each glyph was then
+    drawn at 68% of it. So text was about half as tall as on Windows, but spaced for its full
+    size, with wide gaps between the letters.
+  - Full stops, commas, hyphens and underscores disappeared, and accents above capitals were
+    cut off. A glyph that reaches above the font's ascent, like a stacked accent, is now drawn
+    whole too.
+  - Lines were spaced by the height of a capital rather than by the font's line spacing, so
+    the lines of a label were less than half as far apart as on Windows.
+  - A label with a character that doesn't advance, such as a combining accent, threw
+    `KeyNotFoundException`. A combining accent is now drawn over the letter before it.
+- A space in a `CCLabel` no longer draws a faint dot just below the line, on any platform. A
+  glyph with no pixels, like a space, was given a pixel of the label atlas, copied from the
+  glyph before it. After some glyphs that pixel wasn't transparent: in Arial, after an "l". Now
+  a glyph with no pixels takes no room in the atlas and draws nothing, as a space in a `.fnt`
+  file does.
+- `CCLabel` no longer draws a faint line along the edge of some glyphs. The label atlas held its
+  glyphs edge to edge, and its texture is filtered linearly, so a glyph drawn between pixels, as
+  any glyph of odd width is, took in the edge of the glyph beside it. Now each glyph has a
+  transparent pixel all around it.
+  - Glyphs used to be shifted to hide that line: by under a fiftieth of a pixel on Windows,
+    Linux and macOS, and by over half a pixel on Android, which cut off about half of each
+    glyph's first column. On iOS, Mac Catalyst and tvOS, each glyph was drawn a pixel narrower
+    than it is, which cut a pixel's width off its edges, and was usually blurred by a shift of
+    up to half a pixel. Glyphs aren't shifted or trimmed on any platform now.
+  - Each glyph takes two more pixels of the atlas each way, so the atlas holds fewer glyphs
+    before it fills up and starts again. To make it bigger, call
+    `CCLabel.SetTTFAtlasTextureSize` before the first label. On iOS, Mac Catalyst and tvOS, use
+    powers of two up to 2048, such as 2048 × 2048.
+- `CCLabel` draws all of each glyph with DesktopGL on Windows. It looked for a glyph's pixels
+  only in the box that GDI+ lays the glyph out in, and GDI+ draws some glyphs past that box.
+  - Anything above the top of the line was cut off, such as the acute on Ǻ. In small text,
+    GDI+ draws some fonts' accents there too, such as Courier New's and Gabriola's.
+  - Combining accents lost their left or right edge, or all of themselves: in Verdana, the
+    combining acute and grave accents drew nothing.
+- `CCLabel` draws all of each glyph with WindowsDX too. It looked for a glyph's pixels only in
+  the box that DirectWrite lays the glyph out in, which is as wide as the glyph's advance and
+  as tall as its line, with 2 pixels to spare each way. DirectWrite draws some glyphs past
+  that box.
+  - Glyphs that reach past their advance lost an edge, in many fonts. At 56 points, Times New
+    Roman's f lost 7 pixels of its hook, and Segoe UI's j lost 6 pixels of its tail.
+  - Combining accents don't advance, so they lost most or all of themselves. In Arial, Times
+    New Roman and Segoe UI, the combining acute and grave accents drew nothing, or a single
+    pixel.
+  - In small text, DirectWrite hints some accents above the top of the line, and they lost
+    their top, as over Arial's capitals at 8 points.
+- `CCTask.RunOnScheduler`, and the completion callback that `CCTask.RunAsync` takes, no longer
+  race the game thread when they're used from another thread, as they're meant to be. Each
+  scheduled a timer from the calling thread, while the game thread's update walked the same
+  timers without a lock, so the action could be lost.
+  - They now go through a queue that the game thread runs at the end of its next update, a frame
+    sooner than the timer did. Called during an update, the action runs at the end of that
+    update, two frames sooner than before.
+  - Unlike the timer, the action doesn't wait while the scheduler's targets are paused, as
+    `CCScheduler.PauseAllTargets` pauses them.
+  - A `CCTextFieldTTF` on Android, iOS and Windows (DirectX) scheduled the end of its editing
+    from the keyboard's thread the same way. It now schedules it from the game thread, so the
+    edit ends a frame later than before. If the text field is cleaned up before then, the edit
+    is dropped. Before, it left a paused timer that never ran and kept the text field in memory.
+- Adding the same file to `CCTextureCache` from two threads at once, as when a game adds a file
+  that `AddImageAsync` is loading, gives both threads the same texture.
+  - Both loaded the file, and the second texture replaced the first in the cache. So the first
+    caller's texture, often a sprite's, wasn't in the cache: `RemoveTexture` and
+    `RemoveUnusedTextures` didn't see it, and the image was in memory twice. Now the texture
+    stored first is kept, and the other is disposed.
+  - `AddImage` reloads a cached texture that has lost its image, so both threads could reload
+    it at once. `CCTexture2D.Reinit` now reloads a texture once at a time: a call made while
+    another thread is reloading the texture returns at once. It can't wait for that reload,
+    because on OpenGL that could deadlock the game thread.
+  - So until the other thread's reload finishes, about a frame later, the texture has no
+    image. `AddImage` can return it without one, and a sprite drawn with it in that time is
+    drawn without its image. This only happens to a texture that has lost its image: after
+    `CCGraphicsResource.DisposeAllResources`, a device reset, or unloading the content
+    manager.
+- Loading content on two threads at once no longer corrupts `CCContentManager`, as when the
+  game thread loads while `CCTextureCache.AddImageAsync` is loading.
+  - Its dictionaries of loaded and failed assets had no lock, so two loads at once could corrupt
+    one for good, and every load after that threw `InvalidOperationException`. They now take a
+    lock. Change `SearchPaths` and `SearchResolutionsOrder` before loading on another thread,
+    because code that changes those lists can't take it. `CCParticleSystem`, which adds its
+    plist's folder to `SearchPaths` while it loads, now goes through the lock.
+  - An asset loaded while `Unload` ran is no longer kept. `Unload` disposed what the load had
+    created, and the load then kept it, so every later load of it returned the disposed asset: a
+    texture never drew again. Such a load now leaves the asset uncached, and the next load
+    of it loads it again.
+  - Two threads that load the same asset at once get the same one. Before, each got its own,
+    the second replaced the first in the content manager, and the first stayed in memory until
+    `Unload`. Now the one stored first is kept, and everything the other load created is
+    disposed, such as a `SpriteFont`'s texture.
+- Box2D's `b2World.Step` no longer throws `InvalidCastException` when an edge or chain shape on a
+  dynamic body meets another edge or chain. Box2D doesn't collide edges and chains with each
+  other, so they pass through each other. But `b2Contact.Create` made a circle contact for such a
+  pair, and its first update cast the edge to a circle. Now `b2Contact.Create` returns null for
+  them, as Box2D's own factory does, and the world makes no contact.
+  - `b2Contact.Create` is now annotated as returning `b2Contact?`.
+  - A contact made with `b2Contact`'s public constructor was always a circle contact, so one made
+    for any other shapes threw `InvalidCastException` when it updated. The constructor now makes
+    the contact that `b2Contact.Create` would, with its fixtures in the same order, and throws
+    `ArgumentException` for two edges or chains.
+- `CCAnimationCache.AddAnimationsWithFile` and `AddAnimationsWithDictionary` load animation
+  plists in the original format, version 1. Those have no `properties` dictionary, and the cache
+  read animations only from a plist that had one, so it added none of theirs and logged nothing.
+  Now a plist without properties is read as version 1, as in cocos2d-x.
+- `CCFocusManager.FocusNextItem` and `FocusPreviousItem` move the focus to the nearest item
+  that can receive focus. `FocusNextItem` went to the last such item in the list instead of the
+  next one. `FocusPreviousItem` went to the previous item even when it couldn't receive focus,
+  as a hidden menu item can't. Going round from one end of the list to the other, or starting
+  with no item focused, also took the first or last item whether it could receive focus or not.
+  Now neither method moves the focus to an item that can't receive it. When no other item can
+  receive focus, the focus stays where it is.
+- With `CCFocusManager.Instance.Enabled` set, a game pad's d-pad moves the focus. On a standard
+  game pad it never did: the manager took any released d-pad button for the end of a press, and
+  some are always released. On a pad that reports fewer d-pad buttons, the focus moved only
+  after a button had been held for `MenuScrollDelay`, and then on every frame. Now a press moves
+  the focus at once, left or up to the previous item and right or down to the next. Holding the
+  button moves it again every `MenuScrollDelay` milliseconds, by the game's time rather than the
+  wall clock. `MenuScrollDelay` is now 250 by default instead of 50, so that a tap moves the
+  focus only once. Each game pad has a hold of its own, and buttons for both directions at
+  once, such as up and right, don't move the focus.
+- On DesktopGL, Backspace or Delete in an empty `CCTextFieldTTF` no longer throws
+  `ArgumentOutOfRangeException`. The field reads the keyboard itself there, and it threw on
+  every frame the key was held. The scheduler caught each exception, so only a game that handles
+  `CCScheduler.OnUnhandledException` saw them. Now the key deletes nothing, and holding it does
+  nothing more, as with any key.
+- A node's `Cleanup` no longer runs on the finalizer thread. `CCNode` had a finalizer that
+  called `Cleanup` once the garbage collector collected a node, so it ran there, alongside the
+  game thread. A subclass's override ran in full each time, even on a node already cleaned up,
+  such as a child removed from its parent. For a node never cleaned up, the base `Cleanup` also
+  read the scheduler's and the action manager's dictionaries there, which isn't safe while the
+  game thread changes them. Collecting a node is cheaper too: waiting for the finalizer thread
+  kept the node, and everything it referenced, alive for at least one more collection.
+- A `CCTileMapAtlas` no longer throws `ArgumentException` when its `Color` or `Opacity` changes,
+  directly or through an action such as `CCFadeTo` or `CCTintTo`. Both setters rebuild the map's
+  quads, and the rebuild added each tile to an index that already had it.
+- `CCControlButton.SetBackgroundSpriteForState` no longer throws `InvalidCastException` when the
+  button has a preferred width and the new background isn't a `CCScale9Sprite`. It gives a
+  nine-slice background the button's preferred size, but when the preferred width wasn't 0, it
+  cast every background to `CCScale9Sprite` first.
+- Removing a `CCControl`'s handlers with `RemoveTargetWithActionForControlEvent` or
+  `RemoveTargetWithActionForControlEvents` now removes every match. Of two matching handlers
+  next to each other in an event's list, the second stayed and still ran: a handler added
+  twice, for example, or two actions of one target removed with a null action.
+
+### Documentation
+
+- `CONTRIBUTING.md` says that CI treats every warning as an error, including NuGet's
+  vulnerability warnings and the warnings that MSBuild tasks log. Only the trim analysis
+  warnings are exempt, until 3.0. Building with `-p:CI=true` applies the same rules locally.
+- The README says how a Mac Catalyst or tvOS game that builds its content with
+  `MonoGame.Content.Builder.Task` sets `MonoGamePlatform`: to `iOS`, for those two targets
+  only.
+- The roadmap says how often releases ship: once a month, early in the month, with urgent
+  fixes in between.
+- `CCLabel.SetTTFAtlasTextureSize` and `InitializeTTFAtlas` are documented. On iOS, Mac
+  Catalyst and tvOS, an atlas's sizes should be powers of two up to 2048. Those platforms' GPUs
+  draw some glyphs a pixel off in a bigger atlas, and can blur them at a size that isn't a power
+  of two.
+
+### Changed (internal)
+
+- The package check that `pack.yml` runs on Linux, macOS and Windows also checks the size
+  `CCLabel` draws text at, and that it draws all of each glyph.
+- The test app builds its content with MGCB 3.8.6.1, the MonoGame it runs on. It was still on
+  3.8.4.1. It no longer builds `Images/test_image.tiff`, which MGCB 3.8.6.1 can't import: the
+  PNG and JPEG copies build the same asset.
+- WindowsDX labels pass Direct2D the colour and rectangle types from SharpDX itself, so the
+  engine no longer needs `SharpDX.Mathematics`, which MonoGame 3.8.6.1 doesn't bring in.
+- CI uses releases of its GitHub Actions that run on Node.js 24, because GitHub has deprecated
+  Node.js 20. CI still builds with the runner image's .NET SDK.
+
 ## 2.9.1 - 2026-11-04
 
 A patch release with one fix: `CCLabel` works on Linux and macOS desktop again. From 2.6.0 to

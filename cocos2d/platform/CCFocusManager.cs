@@ -52,115 +52,96 @@ public class CCFocusManager
     }
 
     /// <summary>
-    /// When false, the focus will not traverse on the keyboard or dpad events.
+    /// When true, the d-pad on each game pad moves the focus: left and up to the previous item,
+    /// and right and down to the next. A press moves it once, and holding the button moves it
+    /// again every <see cref="MenuScrollDelay"/> milliseconds. False by default.
     /// </summary>
     public bool Enabled
     {
-        get;
-        set;
+        get
+        {
+            return _enabled;
+        }
+        set
+        {
+            if (!value)
+            {
+                // A button that's down when the manager is enabled again counts as a new press,
+                // even if its pad sends no update in between. Setting true doesn't clear the
+                // holds, because a game may set it on every frame.
+                Array.Clear(_dPadHolds);
+            }
+            _enabled = value;
+        }
     }
 
+    private bool _enabled;
+
     /// <summary>
-    /// Scroll to the next item in the focus list.
+    /// Moves the focus to the next item that can receive focus, going round to the first item
+    /// after the last. With no item focused, the first item that can receive focus gets it. When
+    /// no other item can receive focus, the focus stays where it is, unless the focused item was
+    /// removed: then it loses the focus, and no item has it.
     /// </summary>
     public void FocusNextItem()
     {
-        LinkedListNode<ICCFocusable>? first = _FocusList.First;
-        if (_Current == null && first != null)
+        MoveFocus(forward: true);
+    }
+
+    /// <summary>
+    /// Moves the focus to the previous item that can receive focus, going round to the last item
+    /// before the first. With no item focused, the last item that can receive focus gets it. When
+    /// no other item can receive focus, the focus stays where it is, unless the focused item was
+    /// removed: then it loses the focus, and no item has it.
+    /// </summary>
+    public void FocusPreviousItem()
+    {
+        MoveFocus(forward: false);
+    }
+
+    private void MoveFocus(bool forward)
+    {
+        // A focused item that was removed is no longer in the list, so the search starts from the
+        // end of the list instead, as it does when no item has the focus.
+        LinkedListNode<ICCFocusable>? focused = _Current != null && _Current.List == _FocusList ? _Current : null;
+        LinkedListNode<ICCFocusable>? item = FindItemToFocus(focused, forward);
+        if (item == null && focused != null)
         {
-            _Current = first;
-            _Current.Value.HasFocus = true;
-            if (OnFocusChanged != null)
-            {
-                OnFocusChanged(null, _Current.Value);
-            }
+            // No item can receive focus, the focused one included. It keeps the focus anyway,
+            // because OnFocusChanged has no way to say that no item has it.
+            return;
         }
-        else if (_Current != null)
+        ICCFocusable? lostItem = _Current?.Value;
+        _Current = item;
+        if (lostItem != null)
         {
-            ICCFocusable lostItem = _Current.Value;
-            // Search for the next node.
-            LinkedListNode<ICCFocusable>? nextItem = null;
-            for (LinkedListNode<ICCFocusable>? p = _Current.Next; p != null; p = p.Next)
-            {
-                if (p.Value.CanReceiveFocus)
-                {
-                    nextItem = p;
-                }
-            }
-            if (nextItem != null)
-            {
-                _Current = nextItem;
-            }
-            else
-            {
-                // No item gets focus when the focused item was removed and was the last one.
-                _Current = first;
-            }
             lostItem.HasFocus = false;
-            if (_Current != null)
-            {
-                _Current.Value.HasFocus = true;
-                if (OnFocusChanged != null)
-                {
-                    OnFocusChanged(lostItem, _Current.Value);
-                }
-            }
         }
-        else
+        if (item != null)
         {
-            _Current = null;
+            item.Value.HasFocus = true;
+            OnFocusChanged?.Invoke(lostItem, item.Value);
         }
     }
 
     /// <summary>
-    /// Scroll to the previous item in the focus list.
+    /// Returns the nearest item after the focused one, or before it, that can receive focus. The
+    /// search goes round to the other end of the list, and the focused item itself comes last, so
+    /// it keeps the focus when no other item can take it. Returns null when no item can receive
+    /// focus.
     /// </summary>
-    public void FocusPreviousItem()
+    private LinkedListNode<ICCFocusable>? FindItemToFocus(LinkedListNode<ICCFocusable>? focused, bool forward)
     {
-        LinkedListNode<ICCFocusable>? last = _FocusList.Last;
-        if (ItemWithFocus == null && last != null)
+        LinkedListNode<ICCFocusable>? node = focused;
+        for (int i = 0; i < _FocusList.Count; i++)
         {
-            _Current = last;
-            _Current.Value.HasFocus = true;
-            if (OnFocusChanged != null)
+            node = forward ? (node?.Next ?? _FocusList.First) : (node?.Previous ?? _FocusList.Last);
+            if (node != null && node.Value.CanReceiveFocus)
             {
-                OnFocusChanged(null, _Current.Value);
+                return node;
             }
         }
-        else if (_Current != null)
-        {
-            ICCFocusable lostItem = _Current.Value;
-            LinkedListNode<ICCFocusable>? nextItem = null;
-            for (LinkedListNode<ICCFocusable>? p = _Current.Previous; p != null; p = p.Previous)
-            {
-                if (p.Value.CanReceiveFocus)
-                {
-                    nextItem = p;
-                }
-            }
-            if (_Current.Previous != null)
-            {
-                _Current = _Current.Previous;
-            }
-            else
-            {
-                // No item gets focus when the focused item was removed and was the last one.
-                _Current = last;
-            }
-            lostItem.HasFocus = false;
-            if (_Current != null)
-            {
-                _Current.Value.HasFocus = true;
-                if (OnFocusChanged != null)
-                {
-                    OnFocusChanged(lostItem, _Current.Value);
-                }
-            }
-        }
-        else
-        {
-            _Current = null;
-        }
+        return null;
     }
 
     /// <summary>
@@ -176,13 +157,23 @@ public class CCFocusManager
     }
 
 
-    private long _timeOfLastFocus = 0L;
-    private bool _scrollingPrevious = false;
-    private bool _scrollingNext = false;
     /// <summary>
-    /// Scrolling focus delay used to slow down automatic focus changes when the dpad is held.
+    /// While a d-pad button is held, the time in milliseconds from one move of the focus to the
+    /// next. The press itself moves the focus at once. 250 by default.
     /// </summary>
-    public static float MenuScrollDelay = 50f;
+    public static float MenuScrollDelay = 250f;
+
+    // The d-pad hold of each player's game pad, indexed by PlayerIndex.
+    private readonly DPadHold[] _dPadHolds = new DPadHold[4];
+
+    private struct DPadHold
+    {
+        // The direction the d-pad was held in at the pad's last update: -1 for the previous
+        // item, 1 for the next, and 0 for neither.
+        public int Direction;
+        // The game time when this hold last moved the focus.
+        public TimeSpan TimeOfLastMove;
+    }
 
     #region Singleton
 
@@ -198,47 +189,48 @@ public class CCFocusManager
 
     private void SharedApplication_GamePadDPadUpdate(CCGamePadButtonStatus leftButton, CCGamePadButtonStatus upButton, CCGamePadButtonStatus rightButton, CCGamePadButtonStatus downButton, Microsoft.Xna.Framework.PlayerIndex player)
     {
+        // CCApplication raises this from its Update, after it keeps that frame's game time. The
+        // game's time is steadier than the wall clock, which can be set back.
+        TimeSpan time = CCApplication.SharedApplication?.GameTime?.TotalGameTime ?? TimeSpan.Zero;
+        UpdateDPad(leftButton, upButton, rightButton, downButton, player, time);
+    }
+
+    /// <summary>
+    /// Moves the focus for one update of a player's d-pad, at the given game time. CCApplication
+    /// reports every button that the pad has on each update, as pressed or released.
+    /// </summary>
+    private void UpdateDPad(CCGamePadButtonStatus leftButton, CCGamePadButtonStatus upButton, CCGamePadButtonStatus rightButton, CCGamePadButtonStatus downButton, Microsoft.Xna.Framework.PlayerIndex player, TimeSpan time)
+    {
         if (!Enabled)
         {
             return;
         }
-        if (leftButton == CCGamePadButtonStatus.Released || upButton == CCGamePadButtonStatus.Released || rightButton == CCGamePadButtonStatus.Released || downButton == CCGamePadButtonStatus.Released)
+        ref DPadHold hold = ref _dPadHolds[(int)player];
+        bool previous = leftButton == CCGamePadButtonStatus.Pressed || upButton == CCGamePadButtonStatus.Pressed;
+        bool next = rightButton == CCGamePadButtonStatus.Pressed || downButton == CCGamePadButtonStatus.Pressed;
+        // Buttons for both directions at once, such as up and right on a diagonal, don't say
+        // which way to go, so the focus doesn't move.
+        int direction = previous == next ? 0 : (next ? 1 : -1);
+        if (direction == 0)
         {
-            _scrollingPrevious = false;
-            _timeOfLastFocus = 0L;
+            hold.Direction = 0;
+            return;
         }
-        // Left and right d-pad shuffle through the menus
-        else if (leftButton == CCGamePadButtonStatus.Pressed || upButton == CCGamePadButtonStatus.Pressed)
+        // A new press moves the focus at once. A button held since the last update moves it again
+        // once MenuScrollDelay has passed since its last move.
+        if (direction == hold.Direction && (time - hold.TimeOfLastMove).TotalMilliseconds < MenuScrollDelay)
         {
-            if (_scrollingPrevious)
-            {
-                TimeSpan ts = new TimeSpan(DateTime.Now.Ticks - _timeOfLastFocus);
-                if (ts.TotalMilliseconds > MenuScrollDelay)
-                {
-                    FocusPreviousItem();
-                }
-            }
-            else
-            {
-                _scrollingPrevious = true;
-                _timeOfLastFocus = DateTime.Now.Ticks;
-            }
+            return;
         }
-        else if (rightButton == CCGamePadButtonStatus.Pressed || downButton == CCGamePadButtonStatus.Pressed)
+        hold.Direction = direction;
+        hold.TimeOfLastMove = time;
+        if (direction > 0)
         {
-            if (_scrollingNext)
-            {
-                TimeSpan ts = new TimeSpan(DateTime.Now.Ticks - _timeOfLastFocus);
-                if (ts.TotalMilliseconds > MenuScrollDelay)
-                {
-                    FocusNextItem();
-                }
-            }
-            else
-            {
-                _scrollingNext = true;
-                _timeOfLastFocus = DateTime.Now.Ticks;
-            }
+            FocusNextItem();
+        }
+        else
+        {
+            FocusPreviousItem();
         }
     }
 

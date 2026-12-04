@@ -2,10 +2,10 @@
   <PropertyGroup>
     <!-- Single source of truth for the package version (and assembly version only for projects
          that generate assembly info). Bump here for a release; all packages inherit it. -->
-    <Version>2.9.1</Version>
+    <Version>2.10.0</Version>
 
     <!-- Centralized MonoGame version for all projects -->
-    <MonoGameVersion>3.8.5</MonoGameVersion>
+    <MonoGameVersion>3.8.6.1</MonoGameVersion>
 
     <!-- Several legacy csprojs relocate BaseIntermediateOutputPath per configuration
          (e.g. obj\DesktopGL\Release) from the csproj body - too late for the SDK's
@@ -59,7 +59,7 @@
   <!--
     ============ Mac Catalyst (C2D-238) and tvOS (C2D-239): fork-built MonoGame ============
 
-    MonoGame publishes no maccatalyst or tvos package (still true at 3.8.5), so those
+    MonoGame publishes no maccatalyst or tvos package (still true at 3.8.6.1), so those
     TFMs build against the MonoGame.Framework assemblies produced by our fork:
       https://github.com/Cocos2D-Mono/MonoGame   (branch cocos2d-mono)
       dotnet build MonoGame.Framework/MonoGame.Framework.MacCatalyst.csproj -c <Configuration>
@@ -117,5 +117,28 @@
     <Cocos2DTargetFrameworks>$(Cocos2DBaseTfm);$(Cocos2DWindowsTfm);$(Cocos2DAndroidTfm);$(Cocos2DIosTfm)</Cocos2DTargetFrameworks>
     <Cocos2DTargetFrameworks Condition="'$(Cocos2DIncludeMacCatalyst)' == 'true'">$(Cocos2DTargetFrameworks);$(Cocos2DMacCatalystTfm)</Cocos2DTargetFrameworks>
     <Cocos2DTargetFrameworks Condition="'$(Cocos2DIncludeTvos)' == 'true'">$(Cocos2DTargetFrameworks);$(Cocos2DTvosTfm)</Cocos2DTargetFrameworks>
+  </PropertyGroup>
+
+  <!--
+    ==================== Warnings as errors in CI (C2D-198) ====================
+
+    In CI ($(CI) is true: GitHub Actions sets it in every workflow, pack.yml included), a
+    warning fails the build, except for the codes listed below. That covers compiler,
+    analyzer and NuGet warnings (TreatWarningsAsErrors), and the warnings other MSBuild
+    tasks log, with or without a code (MSBuildTreatWarningsAsErrors). The listed codes are
+    trim analysis warnings, which wait for the 3.0 trim work. They stay warnings for MSBuild
+    too, because MSBuildWarningsNotAsErrors defaults to WarningsNotAsErrors. Don't add
+    codes. Local builds keep warnings as warnings; build with -p:CI=true to see what CI
+    will do.
+
+    NuGet's audit warnings (NU1901-NU1904) fail it too, for direct and transitive
+    packages. Update the package, or review the advisory and add a NuGetAuditSuppress
+    item for it.
+  -->
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <!-- Trim analysis, which waits for the 3.0 trim-safety work -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2026;IL2057;IL2060;IL2111</WarningsNotAsErrors>
   </PropertyGroup>
 </Project>

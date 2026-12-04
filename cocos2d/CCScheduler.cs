@@ -171,19 +171,18 @@ namespace Cocos2D
     }
 }
 
-/** @brief Scheduler is responsible for triggering the scheduled callbacks.
-    You should not use NSTimer. Instead use this class.
-
-    There are 2 different types of callbacks (selectors):
-
-    - update selector: the 'update' selector will be called every frame. You can customize the priority.
-    - custom selector: A custom selector will be called every frame, or with a custom interval of time
-
-    The 'custom selectors' should be avoided when possible. It is faster, and consumes less memory to use the 'update selector'.
-    */
-
 namespace Cocos2D
 {
+    /** @brief Scheduler is responsible for triggering the scheduled callbacks.
+        You should not use NSTimer. Instead use this class.
+
+        There are 2 different types of callbacks (selectors):
+
+        - update selector: the 'update' selector will be called every frame. You can customize the priority.
+        - custom selector: A custom selector will be called every frame, or with a custom interval of time
+
+        The 'custom selectors' should be avoided when possible. It is faster, and consumes less memory to use the 'update selector'.
+        */
     public class CCScheduler
     {
         public const uint kCCRepeatForever = uint.MaxValue;
@@ -208,6 +207,10 @@ namespace Cocos2D
         private bool _currentTargetSalvaged;
         private bool _updateHashLocked;
 
+        // What RunOnNextTick queued, from any thread, for the next tick to run on the game thread.
+        // The list is also the lock that guards it.
+        private readonly List<Action> _queuedActions = new List<Action>();
+
         public float TimeScale = 1.0f;
 
         public event Action<Exception>? OnUnhandledException;
@@ -227,6 +230,9 @@ namespace Cocos2D
         internal void update(float dt)
         {
             _updateHashLocked = true;
+
+            // How many targets the timer walk below copies into s_pTmpSelectorArray, for finally.
+            int timerCount = 0;
 
             try
             {
@@ -278,11 +284,12 @@ namespace Cocos2D
                 if (_hashForTimers != null)
                 {
                     var count = _hashForTimers.Keys.Count;
-                    if (s_pTmpSelectorArray.Length < count)
+                    while (s_pTmpSelectorArray.Length < count)
                     {
                         s_pTmpSelectorArray = new ICCSelectorProtocol[s_pTmpSelectorArray.Length * 2];
                     }
                     _hashForTimers.Keys.CopyTo(s_pTmpSelectorArray, 0);
+                    timerCount = count;
 
                     for (int i = 0; i < count; i++)
                     {
@@ -359,6 +366,74 @@ namespace Cocos2D
                 // Always reset these fields in the finally block to ensure proper cleanup
                 _updateHashLocked = false;
                 _currentTarget = null;
+
+                // Empty the slots the timer walk used, so the shared array doesn't keep
+                // unscheduled targets alive. Here, because an OnUnhandledException handler can
+                // rethrow.
+                Array.Clear(s_pTmpSelectorArray, 0, timerCount);
+            }
+
+            // After the finally, so the tick's state is reset: what these do to the scheduler
+            // takes effect as it would from outside a tick.
+            RunQueuedActions();
+        }
+
+        /// <summary>
+        /// Runs <paramref name="action"/> on the game thread, at the end of the next tick. Unlike the
+        /// rest of the scheduler, this is safe to call from any thread.
+        /// </summary>
+        /// <remarks>
+        /// The tick passes what an action throws to <see cref="OnUnhandledException"/>, as it does for
+        /// timers and update targets. An action queued while the queue runs waits for the tick after.
+        /// </remarks>
+        internal void RunOnNextTick(Action action)
+        {
+            lock (_queuedActions)
+            {
+                _queuedActions.Add(action);
+            }
+        }
+
+        private void RunQueuedActions()
+        {
+            Action[] actions;
+            lock (_queuedActions)
+            {
+                if (_queuedActions.Count == 0)
+                {
+                    return;
+                }
+                actions = _queuedActions.ToArray();
+                _queuedActions.Clear();
+            }
+
+            int next = 0;
+            try
+            {
+                while (next < actions.Length)
+                {
+                    Action action = actions[next++];
+                    try
+                    {
+                        action();
+                    }
+                    catch (Exception exception)
+                    {
+                        OnUnhandledException?.Invoke(exception);
+                    }
+                }
+            }
+            finally
+            {
+                // A handler that rethrows ends the tick early. The actions it didn't reach go back to
+                // the front of the queue, for the next tick.
+                if (next < actions.Length)
+                {
+                    lock (_queuedActions)
+                    {
+                        _queuedActions.InsertRange(0, new ArraySegment<Action>(actions, next, actions.Length - next));
+                    }
+                }
             }
         }
 
@@ -614,7 +689,7 @@ namespace Cocos2D
         public void UnscheduleAllWithMinPriority(int minPriority)
         {
             var count = _hashForTimers.Values.Count;
-            if (s_pTmpHashSelectorArray.Length < count)
+            while (s_pTmpHashSelectorArray.Length < count)
             {
                 s_pTmpHashSelectorArray = new HashTimeEntry[s_pTmpHashSelectorArray.Length * 2];
             }
@@ -626,6 +701,9 @@ namespace Cocos2D
                 // Element may be removed in unscheduleAllSelectorsForTarget
                 UnscheduleAllForTarget(s_pTmpHashSelectorArray[i].Target);
             }
+
+            // Empty the slots this walk used, so the shared array doesn't keep the targets alive.
+            Array.Clear(s_pTmpHashSelectorArray, 0, count);
 
             // Updates selectors
             if (minPriority < 0 && _updatesNegList.Count > 0)

@@ -13,7 +13,7 @@
         net10.0-ios26.0     iOS      (replaces cocos2d.iOS).
         net10.0-maccatalyst26.0
                             Mac Catalyst (C2D-238). MonoGame publishes no maccatalyst
-                            package (still true at 3.8.5), so this TFM references the
+                            package (still true at 3.8.6.1), so this TFM references the
                             Catalyst MonoGame.Framework built from our fork, and only
                             joins the TFM list on a macOS host that has it - see the
                             repo-root Directory.Build.props.
@@ -43,8 +43,8 @@
     <Product>Cocos2D-Mono</Product>
     <Description>Cocos2D-Mono is a managed C# port of cocos2d-x built on MonoGame. This single package multi-targets DesktopGL (Windows-GL, Linux, macOS), WindowsDX, Android, and iOS.</Description>
     <PackageReleaseNotes>
+2.10.0 - Moves to MonoGame 3.8.6.1: a game that references MonoGame packages or the MGCB tools itself must move them to 3.8.6.1 too, or restore fails with NU1605. CCLabel on Linux and macOS draws text at the size and spacing that Windows uses, and every platform draws all of each glyph. Async texture and content loading and CCTask's callbacks no longer race the game thread, unused nodes, scenes and textures can be freed, scroll views clip their content, and colour and opacity set through a CCNode reach layers and labels. No public API went away. Read the CHANGELOG's Upgrading notes before updating.
 2.9.1 - CCLabel works on Linux and macOS desktop again: from 2.6.0 to 2.9.0 the first label there threw TypeInitializationException. No API changes. Labels there draw at about two-thirds of the font size, as they did in the 2.5.10 Linux and macOS packages.
-2.9.0 - The last nullable reference type annotations (the director and scheduler, the platform code, the embeddable view, the controls, the scroll views and the CCB reader), so the engine and Box2D are annotated throughout, apart from the deprecated zlib port. It also fixes bugs found while converting; some failures now throw ArgumentException, InvalidOperationException or InvalidDataException instead of NullReferenceException, and a few fixes change behavior. Zlib-compressed TMX layers decompress with System.IO.Compression, and the bundled zlib port (Cocos2D.Compression.Zlib) is obsolete; 3.0 removes it. Apart from nullability and that deprecation, no public API changed. Read the CHANGELOG's Upgrading notes before updating.
 - See https://github.com/Cocos2D-Mono/cocos2d-mono for the full changelog.
     </PackageReleaseNotes>
     <PackageTags>mono monogame cocos2d game gamedev 2d mgcb content-pipeline</PackageTags>
@@ -103,10 +103,6 @@
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <CheckEolWorkloads>false</CheckEolWorkloads>
     <IPhoneResourcePrefix>Resources</IPhoneResourcePrefix>
-    <!-- MonoGame.Content.Builder.Task infers MonoGamePlatform from the TFM and has no
-         mapping for -maccatalyst (it errors out at build). Catalyst runs iOS-built
-         content unchanged, so it is the iOS content platform. -->
-    <MonoGamePlatform>iOS</MonoGamePlatform>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == '$(Cocos2DTvosTfm)'">
@@ -117,10 +113,6 @@
     <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
     <CheckEolWorkloads>false</CheckEolWorkloads>
     <IPhoneResourcePrefix>Resources</IPhoneResourcePrefix>
-    <!-- MGCB 3.8.5 has no tvOS content platform (mgcb rejects the value), and the fork's
-         tvOS MonoGame is the iOS platform code, so tvOS is the iOS content platform too:
-         games build content once for iOS and ship it to iOS, Catalyst, and tvOS. -->
-    <MonoGamePlatform>iOS</MonoGamePlatform>
   </PropertyGroup>
 
   <!-- Mobile TFMs: drop .snupkg generation. Apple/Android workloads emit
@@ -205,8 +197,13 @@
          transitively; game projects that use the content pipeline reference
          MonoGame.Content.Builder.Task directly (standard MonoGame practice).
          The Cocos2D-Mono.Core metapackage additionally excludes build assets
-         on its dependency edge as future-proofing. -->
-    <PackageReference Include="MonoGame.Content.Builder.Task" />
+         on its dependency edge as future-proofing.
+         The engine has no content of its own, so its own build leaves the package's
+         build assets out: otherwise MGCB's targets run here, find no .mgcb file and
+         warn, and CI fails on that warning (C2D-198). The packed dependency doesn't
+         change, because build assets are private by default and never reached
+         consumers. -->
+    <PackageReference Include="MonoGame.Content.Builder.Task" ExcludeAssets="build" />
     <!-- ICSharpCode.SharpZipLib types are imported by CCParticleSystem.cs.
          Required on every TFM. -->
     <PackageReference Include="SharpZipLib" />
@@ -225,7 +222,6 @@
   <ItemGroup Condition="'$(TargetFramework)' == '$(Cocos2DWindowsTfm)'">
     <PackageReference Include="MonoGame.Framework.WindowsDX" />
     <PackageReference Include="BitMiracle.LibTiff.NET" />
-    <PackageReference Include="System.Drawing.Common" />
   </ItemGroup>
 
   <!-- Android -->

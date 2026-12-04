@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Cocos2D;
 using Xunit;
@@ -238,6 +239,73 @@ public class CCSpriteFrameCacheTests
         Assert.Contains("'spriteframe'", ex.Message);
     }
 
+    // Regression test from C2D-327. AddAnimationsWithDictionary read the animations only inside
+    // its check for a properties dictionary. Animation plists in the original format, version 1,
+    // have no properties, so their animations were never added, and nothing was logged. cocos2d-x
+    // reads a plist without properties as version 1.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // With properties that give the format as 1, which always worked.
+    public void AnimationCache_FromTheOriginalFormat_AddsTheAnimation(bool withProperties)
+    {
+        var frame = new CCSpriteFrame(new CCTexture2D(), new CCRect(0, 0, 1, 1));
+        CCSpriteFrameCache.SharedSpriteFrameCache.AddSpriteFrame(frame, "c2d327-frame.png");
+        try
+        {
+            CCAnimationCache.SharedAnimationCache.AddAnimationsWithDictionary(
+                Version1AnimationsPlist("c2d327-walk", 0.25f, "c2d327-frame.png", withProperties));
+
+            CCAnimation? animation = CCAnimationCache.SharedAnimationCache.AnimationByName("c2d327-walk");
+            Assert.NotNull(animation);
+            Assert.Same(frame, Assert.Single(animation.Frames).SpriteFrame);
+            Assert.Equal(0.25f, animation.DelayPerUnit);
+        }
+        finally
+        {
+            CCAnimationCache.SharedAnimationCache.RemoveAnimationByName("c2d327-walk");
+            CCSpriteFrameCache.SharedSpriteFrameCache.RemoveSpriteFrameByName("c2d327-frame.png");
+        }
+    }
+
+    // RemoveUnusedSpriteFrames kept the last frame its loop visited, whether anything used it or
+    // not: the loop's enumerator was still on the stack when it collected (C2D-358).
+
+    [Fact]
+    public void SpriteFrameCache_RemoveUnused_RemovesEveryFrameNothingUses()
+    {
+        var cache = new CCSpriteFrameCache();
+        AddUnusedFrames(cache, "a.png", "b.png", "c.png");
+
+        cache.RemoveUnusedSpriteFrames();
+
+        Assert.Null(cache.SpriteFrameByName("a.png"));
+        Assert.Null(cache.SpriteFrameByName("b.png"));
+        Assert.Null(cache.SpriteFrameByName("c.png"));
+    }
+
+    [Fact]
+    public void SpriteFrameCache_RemoveUnused_KeepsAFrameStillInUse()
+    {
+        var cache = new CCSpriteFrameCache();
+        var inUse = new CCSpriteFrame(new CCTexture2D(), new CCRect(0, 0, 1, 1));
+        cache.AddSpriteFrame(inUse, "in-use.png");
+        AddUnusedFrames(cache, "a.png");
+
+        cache.RemoveUnusedSpriteFrames();
+
+        Assert.Same(inUse, cache.SpriteFrameByName("in-use.png"));
+    }
+
+    // Adds a 1x1 frame under each name. Not inlined, so no local in the test refers to the frames.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void AddUnusedFrames(CCSpriteFrameCache cache, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            cache.AddSpriteFrame(new CCSpriteFrame(new CCTexture2D(), new CCRect(0, 0, 1, 1)), name);
+        }
+    }
+
     // A format-3 sprite sheet plist with 1x1 frames that have the given names and aliases. A frame
     // with null aliases has no aliases array.
     private static PlistDictionary Format3Sheet(params (string Name, string[]? Aliases)[] sheetFrames)
@@ -292,6 +360,30 @@ public class CCSpriteFrameCacheTests
         var plist = new PlistDictionary();
         plist.Add("animations", animations);
         plist.Add("properties", properties);
+        return plist;
+    }
+
+    // An animations plist in the original format, version 1, with one animation: a list of frame
+    // names and a delay. With properties, they give the format as 1; without, there are none, as
+    // in cocos2d's own files.
+    private static PlistDictionary Version1AnimationsPlist(string name, float delay, string frameName, bool withProperties)
+    {
+        var frames = new PlistArray();
+        frames.Add(new PlistString(frameName));
+        var animation = new PlistDictionary();
+        animation.Add("frames", frames);
+        animation.Add("delay", new PlistReal(delay));
+        var animations = new PlistDictionary();
+        animations.Add(name, animation);
+
+        var plist = new PlistDictionary();
+        plist.Add("animations", animations);
+        if (withProperties)
+        {
+            var properties = new PlistDictionary();
+            properties.Add("format", new PlistInteger(1));
+            plist.Add("properties", properties);
+        }
         return plist;
     }
 }

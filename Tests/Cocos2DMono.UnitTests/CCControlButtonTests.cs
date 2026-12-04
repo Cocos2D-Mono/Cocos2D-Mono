@@ -3,8 +3,8 @@ using Xunit;
 
 namespace Cocos2DMono.UnitTests;
 
-// Regression tests for the controls' nullable conversion (C2D-305), for title nodes that aren't
-// labels.
+// Regression tests for buttons whose title nodes aren't labels, from the controls' nullable
+// conversion (C2D-305), and whose backgrounds aren't nine-slice sprites (C2D-332).
 public class CCControlButtonTests
 {
     [Fact]
@@ -32,5 +32,42 @@ public class CCControlButtonTests
         Assert.Equal(string.Empty, button.GetTitleTtfForState(CCControlState.Highlighted));
         Assert.Equal(string.Empty, button.GetTitleBmFontForState(CCControlState.Highlighted));
         button.SetTitleTtfSizeForState(20, CCControlState.Highlighted);
+    }
+
+    // SetBackgroundSpriteForState gives a nine-slice background the button's preferred size. When
+    // the preferred width wasn't 0, it cast the background to CCScale9Sprite whatever its type, so
+    // any other node threw InvalidCastException.
+    [Theory]
+    [InlineData(100f, 0f)]
+    [InlineData(0f, 50f)]
+    [InlineData(100f, 50f)]
+    public void SetBackgroundSpriteForState_WithAPreferredSize_ShowsAPlainSprite(
+        float width, float height)
+    {
+        var button = new CCControlButton(new CCNode(), new CCNode());
+        button.PreferredSize = new CCSize(width, height);
+        var background = new CCSprite();
+
+        button.SetBackgroundSpriteForState(background, CCControlState.Normal);
+
+        Assert.Same(background, button.BackgroundSprite);
+        Assert.Same(button, background.Parent);
+        Assert.True(background.Visible);
+    }
+
+    [Theory]
+    [InlineData(100f, 0f)]
+    [InlineData(0f, 50f)]
+    [InlineData(100f, 50f)]
+    public void SetBackgroundSpriteForState_WithAPreferredSize_GivesANineSliceSpriteThatSize(
+        float width, float height)
+    {
+        var button = new CCControlButton(new CCNode(), new CCNode());
+        button.PreferredSize = new CCSize(width, height);
+        var background = new CCScale9Sprite();
+
+        button.SetBackgroundSpriteForState(background, CCControlState.Normal);
+
+        Assert.Equal(new CCSize(width, height), background.PreferredSize);
     }
 }

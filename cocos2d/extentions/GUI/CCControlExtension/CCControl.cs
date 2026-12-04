@@ -26,7 +26,7 @@
  */
 
 
-/**
+/*
  * @addtogroup GUI
  * @{
  * @addtogroup control_extension
@@ -311,7 +311,7 @@ public class CCControl : CCLayerRGBA
         return bBox.ContainsPoint(touchLocation);
     }
 
-    /**
+    /*
      * Returns an CCInvocation object able to construct messages using a given 
      * target-action pair. (The invocation may optionnaly include the sender and
      * the event as parameters, in that order)
@@ -376,9 +376,10 @@ public class CCControl : CCLayerRGBA
         }
         else
         {
-            //normally we would use a predicate, but this won't work here. Have to do it manually
-            foreach (CCInvocation invocation in eventInvocationList)
+            // Backwards, so that a removal moves only invocations already tested.
+            for (int i = eventInvocationList.Count - 1; i >= 0; i--)
             {
+                CCInvocation invocation = eventInvocationList[i];
                 bool shouldBeRemoved = true;
                 if (target != null)
                 {
@@ -391,7 +392,7 @@ public class CCControl : CCLayerRGBA
                 // Remove the corresponding invocation object
                 if (shouldBeRemoved)
                 {
-                    eventInvocationList.Remove(invocation);
+                    eventInvocationList.RemoveAt(i);
                 }
             }
         }

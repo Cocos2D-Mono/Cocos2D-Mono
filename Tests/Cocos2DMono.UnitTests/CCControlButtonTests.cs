@@ -4,9 +4,75 @@ using Xunit;
 namespace Cocos2DMono.UnitTests;
 
 // Regression tests for buttons whose title nodes aren't labels, from the controls' nullable
-// conversion (C2D-305), and whose backgrounds aren't nine-slice sprites (C2D-332).
+// conversion (C2D-305), whose backgrounds aren't nine-slice sprites (C2D-332), and that are set
+// up more than once (C2D-333).
 public class CCControlButtonTests
 {
+    // The button's only children are its title and its background, once each.
+    private static void AssertChildrenAreTheTitleAndBackground(CCControlButton button)
+    {
+        Assert.Equal(2, button.ChildrenCount);
+        Assert.Contains(button.TitleLabel!, button.Children!);
+        Assert.Contains(button.BackgroundSprite!, button.Children!);
+    }
+
+    // CCLayer's constructor runs Init, which sets the button up with an empty label and sprite.
+    // The constructors that take a title or a background then set it up again, and the first
+    // pass's label and sprite stayed on the button as hidden children.
+    [Theory]
+    [InlineData("no arguments")]
+    [InlineData("a title node and a background")]
+    [InlineData("a title, a font name and a size")]
+    [InlineData("a background")]
+    public void Constructor_LeavesOnlyTheTitleAndTheBackgroundAsChildren(string arguments)
+    {
+        CCControlButton button = arguments switch
+        {
+            "no arguments" => new CCControlButton(),
+            "a title node and a background" => new CCControlButton(new CCNode(), new CCNode()),
+            "a title, a font name and a size" => new CCControlButton("Play", "Arial", 12),
+            _ => new CCControlButton(new CCNode()),
+        };
+
+        AssertChildrenAreTheTitleAndBackground(button);
+    }
+
+    [Fact]
+    public void InitWithLabelAndBackgroundSprite_OnABuiltButton_ReplacesItsTitleAndBackground()
+    {
+        var oldTitle = new CCNode();
+        var oldBackground = new CCNode();
+        var button = new CCControlButton(oldTitle, oldBackground);
+        var title = new CCNode();
+        var background = new CCNode();
+
+        button.InitWithLabelAndBackgroundSprite(title, background);
+
+        Assert.Same(title, button.TitleLabel);
+        Assert.Same(background, button.BackgroundSprite);
+        AssertChildrenAreTheTitleAndBackground(button);
+        Assert.Null(oldTitle.Parent);
+        Assert.Null(oldBackground.Parent);
+    }
+
+    // Set up with the nodes it already has, the button added them a second time. They now come
+    // off and go back on, and they aren't cleaned up on the way, so they keep their actions.
+    [Fact]
+    public void InitWithLabelAndBackgroundSprite_WithTheButtonsOwnNodes_KeepsThemOnceWithTheirActions()
+    {
+        var title = new CCNode();
+        var background = new CCNode();
+        var button = new CCControlButton(title, background);
+        title.RunAction(new CCDelayTime(1));
+        background.RunAction(new CCDelayTime(1));
+
+        button.InitWithLabelAndBackgroundSprite(title, background);
+
+        AssertChildrenAreTheTitleAndBackground(button);
+        Assert.Equal(1, title.NumberOfRunningActions());
+        Assert.Equal(1, background.NumberOfRunningActions());
+    }
+
     [Fact]
     public void Constructor_WithATitleNodeThatIsNotALabel_UsesItAsTheTitle()
     {

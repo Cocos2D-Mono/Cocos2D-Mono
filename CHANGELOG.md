@@ -30,6 +30,13 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 - A `CCControlColourPicker` builds its sprite sheet and its two pickers once. Its constructor
   built them a second time, and `Create` a third. The earlier copies stayed in the scene, drawn
   under the last one, and their pickers stayed registered for touches.
+- A new `CCScrollView` or `CCTableView` has one child, its container. Each was set up more
+  than once as it was made, and each time added a container, so the earlier ones stayed on it,
+  empty: one on a scroll view and two on a table view. A scroll view made with no arguments
+  also runs `Init` once now, so a subclass's `Init` override no longer runs twice. Setting a
+  table view up again with `InitWithViewSize` takes its old container off too. If it's given
+  the same container again, that container stays on once, with its actions, where it used to
+  be added a second time.
 
 ### Changed (internal)
 

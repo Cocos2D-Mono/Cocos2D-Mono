@@ -43,9 +43,11 @@ public class CCScrollView : CCLayer
     protected CCPoint _minInset;
     protected float _minScale;
     protected float _touchLength;
-    protected CCNode _container;
+    // InitWithViewSize sets _container and _touches. Field initializers run before CCLayer's
+    // constructor, which runs Init, so these don't undo it.
+    protected CCNode _container = null!;
     protected ICCScrollViewDelegate? _delegate;
-    protected List<CCTouch> _touches;
+    protected List<CCTouch> _touches = null!;
     protected CCPoint _contentOffset;
     protected CCPoint _scrollDistance;
 
@@ -55,7 +57,8 @@ public class CCScrollView : CCLayer
 
     public CCScrollView()
     {
-        Init();
+        // CCLayer's constructor has already set the view up with Init, so it isn't set up again
+        // here.
     }
 
     public CCScrollView(CCSize size)
@@ -256,6 +259,11 @@ public class CCScrollView : CCLayer
                 container.IgnoreAnchorPointForPosition = false;
                 container.AnchorPoint = CCPoint.Zero;
             }
+            // The constructors that take a size set the view up a second time, after the Init
+            // that CCLayer's constructor ran, and so does CCTableView.InitWithViewSize. Each time
+            // adds a container, so the earlier one comes off first. Otherwise it'd stay on the
+            // view as an empty child.
+            RemoveEarlierContainer(container);
             _container = container;
 
             ViewSize = size;
@@ -277,6 +285,19 @@ public class CCScrollView : CCLayer
         }
         Debug.Fail("CCLayer.Init can't fail.");
         return false;
+    }
+
+    // Takes the container that an earlier InitWithViewSize added off the view. If it's the
+    // container the view is being set up with again, it comes off without a cleanup, so it keeps
+    // its actions.
+    private void RemoveEarlierContainer(CCNode container)
+    {
+        // Null until the first InitWithViewSize sets it.
+        CCNode? earlier = _container;
+        if (earlier != null && earlier.Parent == this)
+        {
+            RemoveChild(earlier, earlier != container);
+        }
     }
 
     /**

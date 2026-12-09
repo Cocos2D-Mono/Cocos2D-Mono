@@ -4,6 +4,14 @@ All notable changes to Cocos2D-Mono are recorded here. This file was introduced 
 2.5.10; earlier releases are described in their GitHub release notes / git history.
 The project follows [Semantic Versioning](https://semver.org/) where practical.
 
+## Unreleased
+
+### Changed (internal)
+
+- CI builds the MonoGame fork for its Mac Catalyst and tvOS jobs with the same .NET SDK as the
+  engine. The macOS runner image added .NET 11, and the fork, which has no `global.json`, built
+  with that instead of SDK 10, which those jobs install their workloads for, so they failed.
+
 ## 2.10.0 - 2026-12-04
 
 A month of fixes, on MonoGame 3.8.6.1. `CCLabel` on Linux and macOS draws text at the size and

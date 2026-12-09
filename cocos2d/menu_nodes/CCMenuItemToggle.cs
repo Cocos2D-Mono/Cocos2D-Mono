@@ -126,21 +126,38 @@ public class CCMenuItemToggle : CCMenuItem
 
     public void AddSubItem(CCMenuItem item)
     {
+        if (item.Parent != null)
+        {
+            // Making it this toggle's child too would leave it in two nodes' children.
+            throw new ArgumentException("The item already has a parent, so it can't be a state of the toggle.", nameof(item));
+        }
         m_pSubItems.Add(item);
         AdoptSubItems();
+        if (!HasSelection)
+        {
+            // A toggle made with no items has no state selected. Show the first, as a toggle made
+            // with its items does, so that a menu's taps have a state to work on.
+            SelectedIndex = 0;
+        }
     }
 
-    // Makes each sub-item that isn't a child of this toggle yet into a hidden one, then lays out
-    // every state as InitWithTarget does: anchored in the middle, at the centre of a content size
-    // that fits them all. Items reach the list without becoming children through AddSubItem, or
-    // when they're added straight to SubItems.
+    // Whether SelectedIndex names a sub-item. Until a state is selected it's -1, or int.MaxValue
+    // for a toggle made with no items.
+    private bool HasSelection => _selectedIndex >= 0 && _selectedIndex < m_pSubItems.Count;
+
+    // Makes each sub-item that has no parent a hidden child of this toggle, anchored in the middle,
+    // as InitWithTarget does with its items, and grows the toggle to fit it. Items reach the list
+    // without becoming children through AddSubItem, or when they're added straight to SubItems.
+    // One that's another node's child stays there.
     private void AdoptSubItems()
     {
-        CCSize size = ContentSize;
-        bool adopted = false;
+        // A toggle made with no items starts with a content size of float.MinValue.
+        var oldSize = new CCSize(Math.Max(ContentSize.Width, 0), Math.Max(ContentSize.Height, 0));
+        CCSize size = oldSize;
+        var adopted = new HashSet<CCMenuItem>();
         foreach (CCMenuItem item in m_pSubItems)
         {
-            if (item.Parent == this)
+            if (item.Parent != null)
             {
                 continue;
             }
@@ -149,16 +166,25 @@ public class CCMenuItemToggle : CCMenuItem
             item.AnchorPoint = CCPoint.AnchorMiddle;
             size.Width = Math.Max(size.Width, item.ContentSize.Width);
             size.Height = Math.Max(size.Height, item.ContentSize.Height);
-            adopted = true;
+            adopted.Add(item);
         }
-        if (!adopted)
+        if (adopted.Count == 0)
         {
             return;
         }
         ContentSize = size;
+        // Growing moves the toggle's centre. Its other states move with it, so each keeps its
+        // place relative to the centre, and the new ones go in the centre.
+        var shift = new CCPoint((size.Width - oldSize.Width) / 2, (size.Height - oldSize.Height) / 2);
+        var placed = new HashSet<CCMenuItem>();
         foreach (CCMenuItem item in m_pSubItems)
         {
-            item.Position = size.Center;
+            // Skip another node's child, and an item listed twice.
+            if (item.Parent != this || !placed.Add(item))
+            {
+                continue;
+            }
+            item.Position = adopted.Contains(item) ? size.Center : item.Position + shift;
         }
     }
 
@@ -172,10 +198,9 @@ public class CCMenuItemToggle : CCMenuItem
         // update index
         if (m_bIsEnabled)
         {
-            // Until a state is selected the index is -1, or int.MaxValue for a toggle made with no
-            // items, so the first activation selects the first state. Adding 1 to int.MaxValue
-            // would wrap round to a negative index.
-            bool hasNext = _selectedIndex >= 0 && _selectedIndex < m_pSubItems.Count - 1;
+            // With no state selected, go to the first. Adding 1 to the int.MaxValue that a toggle
+            // made with no items starts with would wrap round to a negative index.
+            bool hasNext = HasSelection && _selectedIndex < m_pSubItems.Count - 1;
             SelectedIndex = hasNext ? _selectedIndex + 1 : 0;
         }
         base.Activate();
@@ -190,6 +215,12 @@ public class CCMenuItemToggle : CCMenuItem
     public override void Selected()
     {
         base.Selected();
+        // A menu calls this on touch-down or a game pad press, which can come before any state is
+        // selected.
+        if (!HasSelection)
+        {
+            return;
+        }
         m_pSubItems[_selectedIndex].Selected();
         if (ZoomBehaviorOnTouch)
         {
@@ -212,6 +243,10 @@ public class CCMenuItemToggle : CCMenuItem
     public override void Unselected()
     {
         base.Unselected();
+        if (!HasSelection)
+        {
+            return;
+        }
         m_pSubItems[_selectedIndex].Unselected();
         if (ZoomBehaviorOnTouch)
         {

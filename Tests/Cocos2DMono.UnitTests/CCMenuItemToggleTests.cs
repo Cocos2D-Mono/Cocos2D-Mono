@@ -1,3 +1,4 @@
+using System;
 using Cocos2D;
 using Xunit;
 
@@ -74,6 +75,36 @@ public class CCMenuItemToggleTests
     }
 
     [Fact]
+    public void AddSubItem_MovesTheOtherStatesWithTheCentre()
+    {
+        // Growing the toggle moves its centre. A state it already had keeps its place relative to
+        // the centre, so one that was moved off the centre isn't put back on it.
+        var first = Item(100, 50);
+        var toggle = CCMenuItemToggle.Create(first);
+        first.Position = new CCPoint(60, 30);
+
+        toggle.AddSubItem(Item(160, 40));
+
+        Assert.Equal(new CCPoint(90, 30), first.Position);
+    }
+
+    [Fact]
+    public void AddSubItem_WithAnItemThatAlreadyHasAParent_ThrowsAndChangesNothing()
+    {
+        // Making the item the toggle's child too would leave it in two nodes' children.
+        var toggle = CCMenuItemToggle.Create(Item(100, 50));
+        var parent = new CCNode();
+        var item = Item(160, 40);
+        parent.AddChild(item);
+
+        Assert.Throws<ArgumentException>(() => toggle.AddSubItem(item));
+
+        Assert.Single(toggle.SubItems);
+        Assert.Same(parent, item.Parent);
+        Assert.Equal(new CCSize(100, 50), toggle.ContentSize);
+    }
+
+    [Fact]
     public void SelectedIndex_ShowsAnItemAddedStraightToSubItems()
     {
         // The test app's menu adds states this way, as cocos2d-x's does. Selecting one made it
@@ -95,23 +126,82 @@ public class CCMenuItemToggleTests
     }
 
     [Fact]
-    public void Activate_OnAToggleMadeWithNoItems_SelectsTheFirstStateAddedSince()
+    public void SelectedIndex_LeavesAnItemInSubItemsThatsAnotherNodesChildThere()
     {
-        // With no items, the constructor leaves the selected index at int.MaxValue and the
-        // content size at float.MinValue. The first activation added 1 to the index, which wrapped
-        // round to a negative one, so with three states it threw ArgumentOutOfRangeException.
-        var toggle = new CCMenuItemToggle(null);
+        // Making it the toggle's child too would leave it in two nodes' children.
+        var toggle = new CCMenuItemToggle(null, Item(60, 40));
+        var parent = new CCNode();
+        var item = Item(80, 40);
+        parent.AddChild(item);
+        toggle.SubItems.Add(item);
+
+        toggle.SelectedIndex = 1;
+
+        Assert.Same(parent, item.Parent);
+        Assert.Equal(new CCSize(60, 40), toggle.ContentSize);
+    }
+
+    // With no items, the constructor that takes a selector starts the index at int.MaxValue, and
+    // the parameterless one at -1.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AddSubItem_OnAToggleMadeWithNoItems_ShowsTheFirstState_AndATapMovesOn(bool withSelector)
+    {
+        // AddSubItem selected no state, so the toggle showed none. Grown to fit its states, it
+        // takes taps, and a menu starts a tap with Selected, which then indexed the sub-items with
+        // no state selected.
+        var toggle = withSelector ? new CCMenuItemToggle(null) : new CCMenuItemToggle();
         CCMenuItem[] states = [Item(100, 50), Item(100, 50), Item(100, 50)];
         foreach (CCMenuItem state in states)
         {
             toggle.AddSubItem(state);
         }
 
-        toggle.Activate();
-
         Assert.Equal(0, toggle.SelectedIndex);
         Assert.True(states[0].Visible);
         Assert.Equal(new CCSize(100, 50), toggle.ContentSize);
+
+        // A tap, in the order CCMenu makes the calls.
+        toggle.Selected();
+        toggle.Unselected();
+        toggle.Activate();
+
+        Assert.Equal(1, toggle.SelectedIndex);
+        Assert.True(states[1].Visible);
+        Assert.False(states[0].Visible);
+    }
+
+    [Fact]
+    public void Activate_OnAToggleMadeWithNoItems_SelectsTheFirstStateAddedToSubItems()
+    {
+        // States added straight to SubItems leave the index at the constructor's int.MaxValue
+        // until one is selected. Activate added 1 to it, which wrapped round to a negative index,
+        // so with three states it threw ArgumentOutOfRangeException.
+        var toggle = new CCMenuItemToggle(null);
+        CCMenuItem[] states = [Item(100, 50), Item(100, 50), Item(100, 50)];
+        toggle.SubItems.AddRange(states);
+
+        toggle.Activate();
+
+        Assert.Equal(0, toggle.SelectedIndex);
+        Assert.Same(toggle, states[0].Parent);
+        Assert.True(states[0].Visible);
+    }
+
+    [Fact]
+    public void SelectedAndUnselected_WithNoStateSelected_DoNotThrow()
+    {
+        // A menu calls them on touch-down and touch-up. They indexed the sub-items with the
+        // constructor's int.MaxValue, before any state was selected.
+        var toggle = new CCMenuItemToggle(null);
+        toggle.SubItems.Add(Item(100, 50));
+
+        toggle.Selected();
+        Assert.True(toggle.IsSelected);
+
+        toggle.Unselected();
+        Assert.False(toggle.IsSelected);
     }
 
     [Fact]

@@ -10,15 +10,18 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 - A `CCMenuItemToggle` shows the states added after it was made, with `AddSubItem` or straight
   into `SubItems`. They never became the toggle's children, so whenever one was selected the
-  toggle showed nothing. The toggle now also grows to fit each new state and centres every
-  state in it, as it does with the states it's made with.
+  toggle showed nothing. The toggle now also grows to fit each new state and puts it in the
+  centre, as it does with the states it's made with, and the states it already had keep their
+  places relative to the centre. `AddSubItem` throws `ArgumentException` for an item that
+  already has a parent, since a node can be the child of only one.
 - `CCMenuItemToggle.Create` draws its item over the toggle. It left the item at the toggle's
   corner, so a label, font or sprite item was drawn half its size below and to the left of
   where the toggle takes taps.
-- The first tap on a `CCMenuItemToggle` made with a selector but no items, and given its states
-  afterwards, selects the first state. The toggle started at index `int.MaxValue`, and adding 1
-  wrapped round to a negative index, so with three states, for example, the tap threw
-  `ArgumentOutOfRangeException`.
+- A `CCMenuItemToggle` made with no items selects the first state added to it with
+  `AddSubItem`, so it shows that state, and taps go on from there. It selected none and showed
+  nothing, and activating it threw `ArgumentOutOfRangeException` for most numbers of states:
+  made with a selector, the toggle starts at index `int.MaxValue`, and adding 1 wrapped round to
+  a negative index.
 
 ## 2.10.0 - 2026-12-04
 

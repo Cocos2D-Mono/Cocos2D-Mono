@@ -175,17 +175,9 @@ namespace Cocos2D;
 			return o;     
 		}
 
+		// The smallest rect that holds both. The controls that call this read only its size.
 		public static CCRect CCRectUnion(CCRect src1, CCRect src2)
 		{
-			CCRect result;
-
-			float x1 = Math.Min(src1.MinX, src2.MinX);
-			float y1 = Math.Min(src1.MinY, src2.MinY);
-			float x2 = Math.Max(src1.MaxX, src2.MaxX);
-			float y2 = Math.Max(src1.MaxY, src2.MaxY);
-
-			result.Origin = new CCPoint(x1,x2);
-			result.Size = new CCSize(x2-x1, y2-y1);
-			return result;
+			return src1.Union(src2);
 		}
 	}

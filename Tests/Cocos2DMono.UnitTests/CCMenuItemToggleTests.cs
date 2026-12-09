@@ -105,6 +105,28 @@ public class CCMenuItemToggleTests
     }
 
     [Fact]
+    public void AddSubItem_WithAnItemThatsAlreadyTheTogglesChild_AddsIt()
+    {
+        // Code that worked round the bug made a state the toggle's child before adding it, and a
+        // state can be listed twice. Neither leaves the item in two nodes' children.
+        var first = Item(100, 50);
+        var toggle = CCMenuItemToggle.Create(first);
+        var second = Item(100, 50);
+        toggle.AddChild(second, 0);
+        second.Visible = false;
+
+        toggle.AddSubItem(second);
+        toggle.AddSubItem(first);
+        toggle.Activate();
+
+        Assert.Equal(new[] { first, second, first }, toggle.SubItems);
+        Assert.Same(toggle, second.Parent);
+        Assert.Same(second, toggle.SelectedItem);
+        Assert.True(second.Visible);
+        Assert.False(first.Visible);
+    }
+
+    [Fact]
     public void SelectedIndex_ShowsAnItemAddedStraightToSubItems()
     {
         // The test app's menu adds states this way, as cocos2d-x's does. Selecting one made it

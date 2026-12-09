@@ -12,8 +12,8 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   into `SubItems`. They never became the toggle's children, so whenever one was selected the
   toggle showed nothing. The toggle now also grows to fit each new state and puts it in the
   centre, as it does with the states it's made with, and the states it already had keep their
-  places relative to the centre. `AddSubItem` throws `ArgumentException` for an item that
-  already has a parent, since a node can be the child of only one.
+  places relative to the centre. `AddSubItem` throws `ArgumentException` for an item that's
+  another node's child, since a node can be the child of only one.
 - `CCMenuItemToggle.Create` draws its item over the toggle. It left the item at the toggle's
   corner, so a label, font or sprite item was drawn half its size below and to the left of
   where the toggle takes taps.

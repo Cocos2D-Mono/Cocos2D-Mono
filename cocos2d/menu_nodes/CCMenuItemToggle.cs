@@ -126,10 +126,12 @@ public class CCMenuItemToggle : CCMenuItem
 
     public void AddSubItem(CCMenuItem item)
     {
-        if (item.Parent != null)
+        // An item that's already this toggle's child, added with AddChild or listed twice, joins
+        // the list as it is.
+        if (item.Parent != null && item.Parent != this)
         {
             // Making it this toggle's child too would leave it in two nodes' children.
-            throw new ArgumentException("The item already has a parent, so it can't be a state of the toggle.", nameof(item));
+            throw new ArgumentException("The item is another node's child, so it can't be a state of the toggle.", nameof(item));
         }
         m_pSubItems.Add(item);
         AdoptSubItems();

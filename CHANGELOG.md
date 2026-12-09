@@ -4,6 +4,22 @@ All notable changes to Cocos2D-Mono are recorded here. This file was introduced 
 2.5.10; earlier releases are described in their GitHub release notes / git history.
 The project follows [Semantic Versioning](https://semver.org/) where practical.
 
+## Unreleased
+
+### Fixed
+
+- A `CCMenuItemToggle` shows the states added after it was made, with `AddSubItem` or straight
+  into `SubItems`. They never became the toggle's children, so whenever one was selected the
+  toggle showed nothing. The toggle now also grows to fit each new state and centres every
+  state in it, as it does with the states it's made with.
+- `CCMenuItemToggle.Create` draws its item over the toggle. It left the item at the toggle's
+  corner, so a label, font or sprite item was drawn half its size below and to the left of
+  where the toggle takes taps.
+- The first tap on a `CCMenuItemToggle` made with a selector but no items, and given its states
+  afterwards, selects the first state. The toggle started at index `int.MaxValue`, and adding 1
+  wrapped round to a negative index, so with three states, for example, the tap threw
+  `ArgumentOutOfRangeException`.
+
 ## 2.10.0 - 2026-12-04
 
 A month of fixes, on MonoGame 3.8.6.1. `CCLabel` on Linux and macOS draws text at the size and

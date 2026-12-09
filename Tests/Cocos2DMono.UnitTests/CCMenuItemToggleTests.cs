@@ -3,8 +3,9 @@ using Xunit;
 
 namespace Cocos2DMono.UnitTests;
 
-// Tests from the menus' nullable conversion (C2D-299). A toggle made with the parameterless
-// constructor had no sub-item list, so AddSubItem and Enabled threw NullReferenceException.
+// Tests from the menus' nullable conversion (C2D-299): a toggle made with the parameterless
+// constructor had no sub-item list, so AddSubItem and Enabled threw NullReferenceException. And
+// regression tests for states that join a toggle after it's made, or through Create (C2D-312).
 public class CCMenuItemToggleTests
 {
     [Fact]
@@ -26,5 +27,103 @@ public class CCMenuItemToggleTests
         toggle.Enabled = false;
 
         Assert.False(toggle.Enabled);
+    }
+
+    // Made with a selector, an item is anchored in the middle, as labels, fonts and sprites are.
+    private static CCMenuItem Item(float width, float height)
+    {
+        var item = new CCMenuItem(null);
+        item.ContentSize = new CCSize(width, height);
+        return item;
+    }
+
+    [Fact]
+    public void AddSubItem_ShowsTheItemOnceItsSelected()
+    {
+        // AddSubItem only added the item to the list, so it never became the toggle's child, and
+        // once it was selected the toggle showed nothing.
+        var first = Item(100, 50);
+        var second = Item(100, 50);
+        var toggle = CCMenuItemToggle.Create(first);
+
+        toggle.AddSubItem(second);
+
+        Assert.Same(toggle, second.Parent);
+        Assert.False(second.Visible);
+
+        toggle.Activate();
+
+        Assert.Same(second, toggle.SelectedItem);
+        Assert.True(second.Visible);
+        Assert.False(first.Visible);
+    }
+
+    [Fact]
+    public void AddSubItem_GrowsTheToggleToFitTheItem_AndCentresEveryState()
+    {
+        var first = Item(100, 50);
+        var second = Item(160, 40);
+        var toggle = CCMenuItemToggle.Create(first);
+
+        toggle.AddSubItem(second);
+
+        Assert.Equal(new CCSize(160, 50), toggle.ContentSize);
+        Assert.Equal(CCPoint.AnchorMiddle, second.AnchorPoint);
+        Assert.Equal(new CCPoint(80, 25), first.Position);
+        Assert.Equal(new CCPoint(80, 25), second.Position);
+    }
+
+    [Fact]
+    public void SelectedIndex_ShowsAnItemAddedStraightToSubItems()
+    {
+        // The test app's menu adds states this way, as cocos2d-x's does. Selecting one made it
+        // visible but not a child, so the toggle showed nothing.
+        var off = Item(60, 40);
+        var toggle = new CCMenuItemToggle(null, off);
+        CCMenuItem[] states = [Item(80, 40), Item(90, 40), Item(120, 40)];
+        toggle.SubItems.AddRange(states);
+
+        toggle.SelectedIndex = 2;
+
+        Assert.All(states, state => Assert.Same(toggle, state.Parent));
+        Assert.True(states[1].Visible);
+        Assert.False(off.Visible);
+        Assert.False(states[0].Visible);
+        Assert.False(states[2].Visible);
+        Assert.Equal(new CCSize(120, 40), toggle.ContentSize);
+        Assert.All(toggle.SubItems, state => Assert.Equal(new CCPoint(60, 20), state.Position));
+    }
+
+    [Fact]
+    public void Activate_OnAToggleMadeWithNoItems_SelectsTheFirstStateAddedSince()
+    {
+        // With no items, the constructor leaves the selected index at int.MaxValue and the
+        // content size at float.MinValue. The first activation added 1 to the index, which wrapped
+        // round to a negative one, so with three states it threw ArgumentOutOfRangeException.
+        var toggle = new CCMenuItemToggle(null);
+        CCMenuItem[] states = [Item(100, 50), Item(100, 50), Item(100, 50)];
+        foreach (CCMenuItem state in states)
+        {
+            toggle.AddSubItem(state);
+        }
+
+        toggle.Activate();
+
+        Assert.Equal(0, toggle.SelectedIndex);
+        Assert.True(states[0].Visible);
+        Assert.Equal(new CCSize(100, 50), toggle.ContentSize);
+    }
+
+    [Fact]
+    public void Create_DrawsItsItemOverTheToggle()
+    {
+        // Create left the item at the toggle's origin, so an item anchored in the middle was drawn
+        // half its size below and to the left of where the toggle takes taps.
+        var item = Item(100, 50);
+
+        var toggle = CCMenuItemToggle.Create(item);
+
+        Assert.Equal(new CCSize(100, 50), toggle.ContentSize);
+        Assert.Equal(new CCRect(0, 0, 100, 50), item.BoundingBox);
     }
 }

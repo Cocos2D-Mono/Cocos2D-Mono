@@ -34,6 +34,11 @@ public class CCMenuItemToggle : CCMenuItem
                     currentItem.Tag = CCNode.kCCNodeTagInvalid;
                 }
                 CCMenuItem item = m_pSubItems[_selectedIndex];
+                if (item.Parent != this)
+                {
+                    // It was added straight to SubItems, so it isn't a child yet.
+                    AdoptSubItems();
+                }
                 item.Visible = true;
                 item.Tag = kCurrentItem;
             }
@@ -108,6 +113,9 @@ public class CCMenuItemToggle : CCMenuItem
         ContentSize = item.ContentSize;
         AddChild(item, 0);
         item.Visible = true;
+        // Laid out as InitWithTarget lays out its items, so the state is drawn over the toggle.
+        item.AnchorPoint = CCPoint.AnchorMiddle;
+        item.Position = ContentSize.Center;
         SelectedIndex = 0;
 
         CascadeColorEnabled = true;
@@ -119,6 +127,39 @@ public class CCMenuItemToggle : CCMenuItem
     public void AddSubItem(CCMenuItem item)
     {
         m_pSubItems.Add(item);
+        AdoptSubItems();
+    }
+
+    // Makes each sub-item that isn't a child of this toggle yet into a hidden one, then lays out
+    // every state as InitWithTarget does: anchored in the middle, at the centre of a content size
+    // that fits them all. Items reach the list without becoming children through AddSubItem, or
+    // when they're added straight to SubItems.
+    private void AdoptSubItems()
+    {
+        CCSize size = ContentSize;
+        bool adopted = false;
+        foreach (CCMenuItem item in m_pSubItems)
+        {
+            if (item.Parent == this)
+            {
+                continue;
+            }
+            AddChild(item, 0);
+            item.Visible = false;
+            item.AnchorPoint = CCPoint.AnchorMiddle;
+            size.Width = Math.Max(size.Width, item.ContentSize.Width);
+            size.Height = Math.Max(size.Height, item.ContentSize.Height);
+            adopted = true;
+        }
+        if (!adopted)
+        {
+            return;
+        }
+        ContentSize = size;
+        foreach (CCMenuItem item in m_pSubItems)
+        {
+            item.Position = size.Center;
+        }
     }
 
     public CCMenuItem SelectedItem
@@ -131,8 +172,11 @@ public class CCMenuItemToggle : CCMenuItem
         // update index
         if (m_bIsEnabled)
         {
-            int newIndex = (_selectedIndex + 1) % m_pSubItems.Count;
-            SelectedIndex = newIndex;
+            // Until a state is selected the index is -1, or int.MaxValue for a toggle made with no
+            // items, so the first activation selects the first state. Adding 1 to int.MaxValue
+            // would wrap round to a negative index.
+            bool hasNext = _selectedIndex >= 0 && _selectedIndex < m_pSubItems.Count - 1;
+            SelectedIndex = hasNext ? _selectedIndex + 1 : 0;
         }
         base.Activate();
     }

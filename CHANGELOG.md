@@ -22,6 +22,14 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   nothing, and activating it threw `ArgumentOutOfRangeException` for most numbers of states:
   made with a selector, the toggle starts at index `int.MaxValue`, and adding 1 wrapped round to
   a negative index.
+- A `CCControlButton` made with a title or a background has just those two children. Its
+  constructors set the button up twice, and the empty label and sprite from the first time
+  stayed on it, hidden. Setting a button up again with `InitWithLabelAndBackgroundSprite` also
+  takes its old title and background off now. If it's given the same title or background again,
+  that node stays on once, with its actions, where it used to be added a second time.
+- A `CCControlColourPicker` builds its sprite sheet and its two pickers once. Its constructor
+  built them a second time, and `Create` a third. The earlier copies stayed in the scene, drawn
+  under the last one, and their pickers stayed registered for touches.
 
 ### Changed (internal)
 

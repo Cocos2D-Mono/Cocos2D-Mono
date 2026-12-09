@@ -345,6 +345,12 @@ public class CCControlButton : CCControl
 
             _parentInited = true;
 
+            // The constructors that take a title or a background set the button up a second time,
+            // after the Init that CCLayer's constructor ran, and so does calling this again. The
+            // new state tables replace the old ones, so the old ones' labels and backgrounds come
+            // off the button first. Otherwise they'd stay on it as hidden children.
+            RemoveStateNodes(node, backgroundSprite);
+
             // Initialize the button state tables
             _titleDispatchTable = new Dictionary<CCControlState, string>();
             _titleColorDispatchTable = new Dictionary<CCControlState, CCColor3B>();
@@ -393,6 +399,22 @@ public class CCControlButton : CCControl
         }
         //couldn't init the CCControl
         return false;
+    }
+
+    // Takes the state tables' labels and backgrounds off the button. A node that the button is
+    // being set up with again comes off without a cleanup, so it keeps its actions.
+    private void RemoveStateNodes(CCNode label, CCNode backgroundSprite)
+    {
+        var stateNodes = new List<CCNode>(_titleLabelDispatchTable.Values);
+        stateNodes.AddRange(_backgroundSpriteDispatchTable.Values);
+        foreach (CCNode stateNode in stateNodes)
+        {
+            if (stateNode.Parent == this)
+            {
+                bool reused = stateNode == label || stateNode == backgroundSprite;
+                RemoveChild(stateNode, !reused);
+            }
+        }
     }
 
     public CCControlButton(CCNode label, CCNode backgroundSprite)

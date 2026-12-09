@@ -6,14 +6,16 @@ namespace Cocos2D;
 
 public class CCControlColourPicker : CCControl
 {
-    private CCSprite _background;
-    private CCControlSaturationBrightnessPicker _colourPicker;
+    // Init sets these. Field initializers run before CCLayer's constructor, which runs Init.
+    private CCSprite _background = null!;
+    private CCControlSaturationBrightnessPicker _colourPicker = null!;
     protected HSV _hsv;
-    private CCControlHuePicker _huePicker;
+    private CCControlHuePicker _huePicker = null!;
 
     public CCControlColourPicker()
     {
-        Init();
+        // CCLayer's constructor has already built the picker with Init. Each Init call builds
+        // another sprite sheet and pair of pickers, so it isn't called again here.
     }
 
     public CCControlSaturationBrightnessPicker ColourPicker
@@ -64,9 +66,7 @@ public class CCControlColourPicker : CCControl
 
     public static CCControlColourPicker Create()
     {
-        var pRet = new CCControlColourPicker();
-        pRet.Init();
-        return pRet;
+        return new CCControlColourPicker();
     }
 
 

@@ -28,6 +28,9 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 - CI builds the MonoGame fork for its Mac Catalyst and tvOS jobs with the same .NET SDK as the
   engine. The macOS runner image added .NET 11, and the fork, which has no `global.json`, built
   with that instead of SDK 10, which those jobs install their workloads for, so they failed.
+- `CCControlUtils.CCRectUnion`, the internal helper that buttons, sliders and steppers use to
+  size themselves, returns the union's correct origin. It put the largest x where the smallest
+  y belongs, but its callers read only the size, so nothing a game sees changes.
 
 ## 2.10.0 - 2026-12-04
 

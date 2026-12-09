@@ -89,7 +89,11 @@ jobs:
       # configuration. actions/checkout cannot place a repository outside the
       # workspace, and a clone inside it would fall under this repo's central
       # package management, so plain git does the clone. Only the two source
-      # submodules those projects compile are fetched.
+      # submodules those projects compile are fetched. The fork has no global.json,
+      # and outside this repo's, dotnet would build it with the runner's newest SDK
+      # rather than the one the workloads above went into: the macOS image added
+      # .NET 11 while this repo builds with 10. So the fork gets this repo's
+      # global.json, and the step logs the SDK that builds it.
       - name: Clone and build the MonoGame fork (Mac Catalyst and tvOS only)
         if: matrix.target.workloads == 'maccatalyst' || matrix.target.workloads == 'tvos'
         run: |
@@ -100,6 +104,8 @@ jobs:
           git fetch -q --depth 1 origin "$MONOGAME_FORK_REF"
           git checkout -q --detach FETCH_HEAD
           git submodule update --init --depth 1 ThirdParty/StbImageSharp ThirdParty/StbImageWriteSharp
+          cp "$GITHUB_WORKSPACE/global.json" .
+          dotnet --version
           case "${{ matrix.target.workloads }}" in
             tvos) FORK_PROJECT=MonoGame.Framework.tvOS.csproj ;;
             *)    FORK_PROJECT=MonoGame.Framework.MacCatalyst.csproj ;;

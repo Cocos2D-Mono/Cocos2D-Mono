@@ -6,6 +6,13 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 ## Unreleased
 
+### ⚠️ Upgrading
+
+- **Colour cascades without opacity cascading.** A node with `CascadeColorEnabled` on now passes
+  its colour to its children even when `CascadeOpacityEnabled` is off, so tinting the node tints
+  them too. They used to keep their own colour. A game that relied on that can turn
+  `CascadeColorEnabled` off on the node.
+
 ### Fixed
 
 - A `CCMenuItemToggle` shows the states added after it was made, with `AddSubItem` or straight
@@ -40,6 +47,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   `Init` override runs, so content that the override adds goes too; add it in the subclass's
   constructor instead. If `InitWithViewSize` is given the view's own container, the container
   stays on once, with its actions, where it used to be added a second time.
+- A node with colour cascading on passes its colour to its children whether opacity cascading is
+  on or not. `CCNode` and `CCLayerRGBA` passed it on only when `CascadeOpacityEnabled` was true
+  as well, so setting such a node's `Color`, or tinting it with an action such as `CCTintTo`,
+  left its children as they were.
 
 ### Changed (internal)
 

@@ -117,7 +117,7 @@ public class CCLayerRGBA : CCLayer, ICCRGBAProtocol
 
         if (_cascadeColorEnabled)
         {
-            if (_cascadeOpacityEnabled && m_pChildren != null)
+            if (m_pChildren != null)
             {
                 for (int i = 0, count = m_pChildren.count; i < count; i++)
                 {

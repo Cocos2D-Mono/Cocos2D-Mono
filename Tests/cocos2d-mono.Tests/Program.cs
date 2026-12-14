@@ -42,30 +42,44 @@ namespace tests;
 		[Export ("application:configurationForConnectingSceneSession:options:")]
 		public UISceneConfiguration GetConfiguration (UIApplication application, UISceneSession connectingSceneSession, UISceneConnectionOptions options)
 		{
-			return new UISceneConfiguration ("Default Configuration", connectingSceneSession.Role)
+			var configuration = new UISceneConfiguration ("Default Configuration", connectingSceneSession.Role);
+
+			// The game has one window, so only the app's own scene gets this class as its delegate.
+			// Another role, such as a non-interactive external display, gets none, so it never
+			// takes the window.
+			if (connectingSceneSession.Role == UIWindowSceneSessionRole.Application)
 			{
-				DelegateType = typeof (Program),
-			};
+				configuration.DelegateType = typeof (Program);
+			}
+
+			return configuration;
 		}
 
 		[Export ("scene:willConnectToSession:options:")]
 		public void WillConnect (UIScene scene, UISceneSession session, UISceneConnectionOptions connectionOptions)
 		{
-			if (scene is not UIWindowScene windowScene)
+			if (scene is not UIWindowScene windowScene || session.Role != UIWindowSceneSessionRole.Application)
 			{
 				return;
 			}
 
-			// UIKit can connect a scene again after it disconnects one, but there's one game, and
-			// it runs once. MonoGame makes its window when the game is made, so the window can join
-			// the scene only after that, and has to before Run shows it.
+			// UIKit can connect the app's scene again after it disconnects it, but there's one game,
+			// and it runs once. MonoGame makes its window when the game is made, so the window can
+			// join the scene only after that, and has to before Run shows it. On a reconnect, Run
+			// has shown it already, in the scene that went, so it's shown again here.
 			var firstRun = game == null;
 			game ??= new Game1 ();
-			game.Services.GetService<UIWindow> ().WindowScene = windowScene;
+
+			var window = game.Services.GetService<UIWindow> ();
+			window.WindowScene = windowScene;
 
 			if (firstRun)
 			{
 				game.Run ();
+			}
+			else
+			{
+				window.MakeKeyAndVisible ();
 			}
 		}
 	}

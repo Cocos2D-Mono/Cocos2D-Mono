@@ -54,7 +54,8 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 - On iOS, Mac Catalyst and tvOS, `CCTextFieldTTF`'s keyboard dialog opens in apps that use the
   UIKit scene life cycle, which apps built with Xcode 27 have to. The dialog came from MonoGame's
   `KeyboardInput.Show`, which shows a `UIAlertView`, and UIKit refuses that in such apps, so it
-  didn't open. The engine now shows the dialog itself, with a `UIAlertController`.
+  didn't open. The engine now shows the dialog itself, with a `UIAlertController`, so MonoGame's
+  `KeyboardInput.IsVisible` doesn't say when it's open on these platforms.
 
 ### Changed (internal)
 

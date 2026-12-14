@@ -16,10 +16,14 @@ namespace Cocos2D;
 /// </remarks>
 internal static class CCKeyboardDialog
 {
+    // The dialog this class last presented. Only the main thread uses it.
+    private static UIAlertController? _dialog;
+
     /// <summary>
     /// Shows the dialog, on the main thread. The task completes with the text when the player taps
-    /// OK, and with <see langword="null"/> when they cancel or there's no view controller to show
-    /// the dialog from. Its continuations run on the thread pool, not in UIKit's handler.
+    /// OK, and with <see langword="null"/> when they cancel, when a dialog is already open, or when
+    /// there's no view controller to show the dialog from. Its continuations run on the thread
+    /// pool, not in UIKit's handler.
     /// </summary>
     /// <param name="title">The dialog's title.</param>
     /// <param name="description">The message under the title.</param>
@@ -29,7 +33,11 @@ internal static class CCKeyboardDialog
 
         DispatchQueue.MainQueue.DispatchAsync(() =>
         {
-            var presenter = FindPresenter();
+            // MonoGame's KeyboardInput.Show throws while its dialog is open, so a second Edit did
+            // nothing, and it still does nothing rather than open a second dialog over the first.
+            // The test is whether the last dialog is on screen, so one that UIKit refused to
+            // present, or that went away without an answer, doesn't stop the next.
+            var presenter = _dialog?.PresentingViewController == null ? FindPresenter() : null;
 
             if (presenter == null)
             {
@@ -50,9 +58,18 @@ internal static class CCKeyboardDialog
                 field.AutocapitalizationType = UITextAutocapitalizationType.Sentences;
             });
 
-            alert.AddAction(UIAlertAction.Create("Cancel", UIAlertActionStyle.Cancel, _ => result.TrySetResult(null)));
-            alert.AddAction(UIAlertAction.Create("OK", UIAlertActionStyle.Default, _ => result.TrySetResult(input?.Text ?? string.Empty)));
+            alert.AddAction(UIAlertAction.Create("Cancel", UIAlertActionStyle.Cancel, _ =>
+            {
+                _dialog = null;
+                result.TrySetResult(null);
+            }));
+            alert.AddAction(UIAlertAction.Create("OK", UIAlertActionStyle.Default, _ =>
+            {
+                _dialog = null;
+                result.TrySetResult(input?.Text ?? string.Empty);
+            }));
 
+            _dialog = alert;
             presenter.PresentViewController(alert, true, null);
         });
 

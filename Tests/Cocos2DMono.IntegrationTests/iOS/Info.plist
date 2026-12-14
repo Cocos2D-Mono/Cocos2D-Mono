@@ -41,5 +41,7 @@
 	<string>Assets.xcassets/AppIcon.appiconset</string>
 	<key>CFBundleName</key>
 	<string>Cocos2d-Mono Tests</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict/>
 </dict>
 </plist>

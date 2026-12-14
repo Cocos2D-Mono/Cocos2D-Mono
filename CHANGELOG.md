@@ -12,6 +12,15 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   its colour to its children even when `CascadeOpacityEnabled` is off, so tinting the node tints
   them too. They used to keep their own colour. A game that relied on that can turn
   `CascadeColorEnabled` off on the node.
+- **Building for iOS or Mac Catalyst with Xcode 27 needs UIKit's scene life cycle.** UIKit stops
+  an app built with the Xcode 27 SDK as it launches on iOS 27 or macOS 27, unless the app uses
+  scenes, and MonoGame makes its window without one. Make your `Program` class the scene delegate
+  as well as the app delegate, as MonoGame's templates now do: implement
+  `IUIWindowSceneDelegate`, return a scene configuration whose `DelegateType` is your class from
+  `GetConfiguration`, and in `WillConnect` make the game once, set its window's `WindowScene` to
+  the scene, then run it. Add an empty `UIApplicationSceneManifest` to `Info.plist` as well. The
+  test app's `Program.cs` shows how. `CCTextFieldTTF`'s keyboard dialog works in such apps from
+  this release on. Apps built with Xcode 26 launch without the change.
 
 ### Fixed
 

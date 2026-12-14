@@ -101,10 +101,10 @@
     <IPhoneResourcePrefix>iOS</IPhoneResourcePrefix>
     <CodesignEntitlements>iOS\Entitlements.plist</CodesignEntitlements>
   </PropertyGroup>
-  <!-- iOS\SceneDelegate.cs lives inside this project's directory now (after
-       Phase 1c-b file moves). The SDK's implicit Compile glob would pull it
-       into every TFM and fail on non-iOS hosts with CS0246 against Foundation/
-       UIKit/RegisterAttribute. Remove globally, re-include for iOS only. -->
+  <!-- C# files under iOS\ are for the iOS head only. The SDK's implicit
+       Compile glob would pull them into every TFM and fail on non-iOS hosts
+       with CS0246 against Foundation/UIKit. Remove globally, re-include for
+       iOS only. -->
   <ItemGroup>
     <Compile Remove="iOS\**\*.cs" />
   </ItemGroup>

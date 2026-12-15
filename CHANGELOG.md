@@ -21,6 +21,8 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   that role, make the game once, set its window's `WindowScene` to the scene, and run it. When the
   scene connects again later, set `WindowScene` and call `MakeKeyAndVisible` instead. Add an empty
   `UIApplicationSceneManifest` to `Info.plist` as well. The test app's `Program.cs` shows how.
+  Don't give the class a `Window` property: both interfaces declare one, which .NET for iOS can't
+  register for both, so the app fails to build for a device and aborts in the simulator.
   `CCTextFieldTTF`'s keyboard dialog works in such apps from this release on. Apps built with
   Xcode 26 launch without the change. On Mac Catalyst, MonoGame's window keeps the size of the
   Mac's screen instead of the scene's, so build Mac Catalyst heads with Xcode 26 for now.

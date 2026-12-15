@@ -161,6 +161,7 @@
     <Compile Remove="$(Cocos2DSourceRoot)EmbeddableView\CCGameView.iOS.cs" />
     <Compile Remove="$(Cocos2DSourceRoot)label_nodes\CCLabel-CoreGraphics.cs" />
     <Compile Remove="$(Cocos2DSourceRoot)label_nodes\CCLabelUtilities-CoreGraphics.cs" />
+    <Compile Remove="$(Cocos2DSourceRoot)text_input_node\CCKeyboardDialog.iOS.cs" />
   </ItemGroup>
 
   <!-- WindowsDX-only (GDI label backend). -->

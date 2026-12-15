@@ -103,7 +103,13 @@ public class CCTextFieldTTF : CCLabelTTF, ICCTargetedTouchDelegate
 
                 Task.Run(async () =>
                 {
+#if __IOS__
+                    // On iOS, Mac Catalyst and tvOS, MonoGame's KeyboardInput.Show uses UIAlertView,
+                    // which UIKit refuses in an app that uses the scene life cycle.
+                    var newText = await CCKeyboardDialog.Show(title, defaultText);
+#else
                     var newText = await Microsoft.Xna.Framework.Input.KeyboardInput.Show(title, defaultText);
+#endif
 
                     if (newText != null && Text != newText)
                     {

@@ -25,10 +25,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   register for both, so the app fails to build for a device and aborts in the simulator.
   `CCTextFieldTTF`'s keyboard dialog works in such apps from this release on. Apple requires
   scenes only of apps built with the Xcode 27 SDK, so apps built with Xcode 26 launch without
-  the change. Leave Mac Catalyst heads on their old app delegate for now, and build them with
-  Xcode 26: in a scene, MonoGame's window keeps the size of the Mac's screen instead of the
-  scene's. If a Mac Catalyst head shares `Program.cs` with an iOS head, keep the scene code out
-  of it with `#if !MACCATALYST`.
+  the change. Leave Mac Catalyst heads on their old app delegate for now, with no scene
+  manifest, and build them with Xcode 26: in a scene, MonoGame's window keeps the size of the
+  Mac's screen instead of the scene's. If a Mac Catalyst head shares `Program.cs` with an iOS
+  head, keep the whole old app delegate, `FinishedLaunching` included, under `#if MACCATALYST`.
 
 ### Fixed
 

@@ -22,7 +22,8 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   scene connects again later, set `WindowScene` and call `MakeKeyAndVisible` instead. Add an empty
   `UIApplicationSceneManifest` to `Info.plist` as well. The test app's `Program.cs` shows how.
   `CCTextFieldTTF`'s keyboard dialog works in such apps from this release on. Apps built with
-  Xcode 26 launch without the change.
+  Xcode 26 launch without the change. On Mac Catalyst, MonoGame's window keeps the size of the
+  Mac's screen instead of the scene's, so build Mac Catalyst heads with Xcode 26 for now.
 
 ### Fixed
 

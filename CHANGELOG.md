@@ -107,6 +107,17 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   build of MonoGame threw `MonoGameGLException`, until the render target changed, as when a
   `CCRenderTexture` begins or ends. A game that reads pixels back itself can now call
   `CCDrawManager.RestoreFramebufferAfterReadBack` afterwards, as Added describes.
+- On DesktopGL, `CCTextFieldTTF` shows what the player types: digits, punctuation and the
+  numeric keypad, on any keyboard layout, in the order the keys were pressed, and a held key
+  repeats. It now takes the characters from the game window's `TextInput` event. It used to turn
+  the code of each key held down into a character itself, which was right only for letters and
+  space on a US layout. So it ignored the digit keys, typed letters for the numeric keypad, lost a
+  key pressed while another was held, and took the keys pressed in one frame in key-code order.
+  Backspace and Delete still remove the last character, and Enter, Tab and Escape still change
+  nothing. The field leaves out a character that its font has no glyph for, such as an accented
+  letter in the project templates' fonts, which cover only ASCII: the label can't draw its text
+  with it, and would go on showing its old text. `HandleKeyboardInput`, which the field calls
+  once a frame while it's being edited, applies those characters instead of reading the keyboard.
 
 ### Changed (internal)
 

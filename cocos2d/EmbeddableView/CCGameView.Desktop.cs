@@ -33,6 +33,10 @@ public partial class CCGameView
         _graphicsDeviceManager = graphics;
         _graphicsDevice = game.GraphicsDevice;
         ViewSize = new CCSize(graphics.PreferredBackBufferWidth, graphics.PreferredBackBufferHeight);
+
+        // On DesktopGL, CCTextFieldTTF takes typed text from the game's window and finds the game
+        // here. A game run through CCApplication sets it with CCDrawManager.InitializeDisplay.
+        CCDrawManager.m_Game ??= game;
     }
 
     #endregion Desktop Constructors

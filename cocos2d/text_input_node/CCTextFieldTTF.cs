@@ -153,6 +153,13 @@ public class CCTextFieldTTF : CCLabelTTF, ICCTargetedTouchDelegate
                 });
 #else
                 beginKeyboardEditing = true;
+#if DESKTOPGL
+                // In case there was no game window yet when the field entered the scene.
+                if (m_bRunning)
+                {
+                    StartTextInput();
+                }
+#endif
 #endif
             }
         }
@@ -234,12 +241,24 @@ public class CCTextFieldTTF : CCLabelTTF, ICCTargetedTouchDelegate
 
 #if DESKTOPGL
     // The field listens to the game window's TextInput event only while it's in a running scene,
-    // so the window doesn't keep a field alive after it leaves the scene.
+    // so the window doesn't keep a field alive after it leaves the scene. CCDrawManager has the
+    // game if InitializeDisplay ran, or if a CCGameView hosts the engine; otherwise it's
+    // CCApplication's.
     private void StartTextInput()
     {
-        var window = CCDrawManager.m_Game?.Window;
-        if (_textInputWindow != null || window == null)
+        if (_textInputWindow != null)
         {
+            return;
+        }
+
+        var window = (CCDrawManager.m_Game ?? CCApplication.SharedApplication?.Game)?.Window;
+        if (window == null)
+        {
+            if (beginKeyboardEditing)
+            {
+                CCLog.Log("CCTextFieldTTF: there's no game window to take typed text from, so the field can't be typed into.");
+            }
+
             return;
         }
 

@@ -91,6 +91,12 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   `KeypadEnabled` got each key press one more time, game pad handlers piled up and kept nodes
   alive after they left the scene, code in `OnEnter` overrides ran again, and nodes the game had
   paused started running.
+- On iOS, Mac Catalyst and tvOS, the game keeps drawing after it saves a texture or a render
+  texture, or loads a TGA map, as a `CCTileMapAtlas` does. Reading a texture's pixels back left
+  OpenGL ES drawing to framebuffer 0, which isn't the screen on these platforms, while MonoGame
+  believed that the screen's framebuffer was still bound. So nothing more was drawn, or a debug
+  build of MonoGame threw `MonoGameGLException`, until the render target changed, as when a
+  `CCRenderTexture` begins or ends.
 
 ### Changed (internal)
 

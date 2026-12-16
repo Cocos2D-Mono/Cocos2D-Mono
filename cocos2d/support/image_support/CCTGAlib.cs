@@ -88,7 +88,15 @@ public class CCImageTGA
 			height = (short) tex.Height;
 
 			imageData = new Color[tex.Width * tex.Height];
-			tex.GetData(imageData);
+			try
+			{
+				tex.GetData(imageData);
+			}
+			finally
+			{
+				// On OpenGL ES, reading the pixels back leaves the wrong framebuffer bound.
+				CCDrawManager.RestoreFramebufferAfterReadBack();
+			}
 
 			var tmp = new Color[tex.Width];
 			for (int i = 0; i < tex.Height / 2; i++)

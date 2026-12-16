@@ -94,6 +94,15 @@ public static class CCDrawManager
 
     private static RenderTarget2D? _renderTarget = null;
 
+#if GLES
+    // RestoreFramebufferAfterReadBack's state. Only the thread that draws, which BeginDraw notes,
+    // may switch render targets, so a read-back on another thread leaves the switch to the next
+    // BeginDraw. _rebindTarget is the render target it switches to and back from.
+    private static int _drawThreadId;
+    private static volatile bool _rebindRenderTargets;
+    private static RenderTarget2D? _rebindTarget;
+#endif
+
     private static Texture2D? _currentTexture;
     private static bool _textureEnabled;
     private static bool _vertexColorEnabled;
@@ -545,6 +554,10 @@ public static class CCDrawManager
 
         _renderTarget = null;
 
+#if GLES
+        DisposeRebindTarget();
+#endif
+
         _currentTexture = null;
 
         _blendStates.Clear();
@@ -572,6 +585,9 @@ public static class CCDrawManager
     {
         CCGraphicsResource.DisposeAllResources();
         CCSpriteFontCache.SharedInstance.Clear();
+#if GLES
+        DisposeRebindTarget();
+#endif
 #if XNA
         CCContentManager.SharedContentManager.ReloadGraphicsAssets();
 #endif
@@ -662,6 +678,14 @@ public static class CCDrawManager
             CCGraphicsResource.ReinitAllResources();
             _needReinitResources = false;
         }
+
+#if GLES
+        _drawThreadId = Environment.CurrentManagedThreadId;
+        if (_rebindRenderTargets)
+        {
+            RebindRenderTargets();
+        }
+#endif
 
         ResetDevice();
         if (_hasStencilBuffer)
@@ -1007,6 +1031,73 @@ public static class CCDrawManager
         }
         _currRenderTarget = renderTarget;
     }
+
+    /// <summary>
+    /// Makes MonoGame bind the current render target's framebuffer again after a texture's pixels
+    /// were read back, as <c>Texture2D.GetData</c>, <c>SaveAsPng</c> and <c>SaveAsJpeg</c> do.
+    /// </summary>
+    /// <remarks>
+    /// On OpenGL ES, MonoGame reads a texture back through a framebuffer of its own and then
+    /// deletes it, which leaves framebuffer 0 bound. MonoGame still believes that the framebuffer
+    /// it bound is bound, so it doesn't bind it again. On iOS, Mac Catalyst and tvOS the screen
+    /// isn't framebuffer 0, so drawing failed until the render target changed. Switching to another
+    /// render target and back makes MonoGame bind the right framebuffer. On the thread that draws,
+    /// that happens at once; on any other thread, the next <see cref="BeginDraw"/> does it.
+    /// </remarks>
+    internal static void RestoreFramebufferAfterReadBack()
+    {
+#if GLES
+        if (Environment.CurrentManagedThreadId == _drawThreadId)
+        {
+            RebindRenderTargets();
+        }
+        else
+        {
+            _rebindRenderTargets = true;
+        }
+#endif
+    }
+
+#if GLES
+    private static void RebindRenderTargets()
+    {
+        _rebindRenderTargets = false;
+
+        if (graphicsDevice == null || graphicsDevice.IsDisposed ||
+            graphicsDevice.GraphicsDeviceStatus != GraphicsDeviceStatus.Normal)
+        {
+            return;
+        }
+
+        if (_rebindTarget == null || _rebindTarget.IsDisposed || _rebindTarget.GraphicsDevice != graphicsDevice)
+        {
+            DisposeRebindTarget();
+
+            // PreserveContents, so that switching to it doesn't clear it.
+            _rebindTarget = new RenderTarget2D(graphicsDevice, 1, 1, false, SurfaceFormat.Color,
+                DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+        }
+
+        // Switching render targets resets the viewport and the scissor rectangle, so they're put
+        // back afterwards. A render target with RenderTargetUsage.DiscardContents that was bound
+        // is cleared as it's bound again, as with any switch to it.
+        RenderTargetBinding[] bindings = graphicsDevice.GetRenderTargets();
+        Viewport viewport = graphicsDevice.Viewport;
+        Rectangle scissorRectangle = graphicsDevice.ScissorRectangle;
+
+        graphicsDevice.SetRenderTarget(_rebindTarget);
+        graphicsDevice.SetRenderTargets(bindings);
+
+        graphicsDevice.Viewport = viewport;
+        graphicsDevice.ScissorRectangle = scissorRectangle;
+    }
+
+    private static void DisposeRebindTarget()
+    {
+        _rebindTarget?.Dispose();
+        _rebindTarget = null;
+    }
+#endif
 
     /// <summary>
     /// Returns the current render target. If this is null, then your drawing

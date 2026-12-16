@@ -343,7 +343,15 @@ public class CCTexture2D : CCGraphicsResource
     {
         if (_texture2D != null)
         {
-            _texture2D.SaveAsJpeg(stream, width, height);
+            try
+            {
+                _texture2D.SaveAsJpeg(stream, width, height);
+            }
+            finally
+            {
+                // On iOS, Mac Catalyst and tvOS, saving leaves the wrong framebuffer bound.
+                CCDrawManager.RestoreFramebufferAfterReadBack();
+            }
         }
     }
 
@@ -351,7 +359,15 @@ public class CCTexture2D : CCGraphicsResource
     {
         if (_texture2D != null)
         {
-            _texture2D.SaveAsPng(stream, width, height);
+            try
+            {
+                _texture2D.SaveAsPng(stream, width, height);
+            }
+            finally
+            {
+                // On iOS, Mac Catalyst and tvOS, saving leaves the wrong framebuffer bound.
+                CCDrawManager.RestoreFramebufferAfterReadBack();
+            }
         }
     }
 

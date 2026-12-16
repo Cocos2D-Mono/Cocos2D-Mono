@@ -36,6 +36,15 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   counted on its `OnEnter` running when the game comes back, move that code to
   `ApplicationWillEnterForeground`.
 
+### Added
+
+- `CCDrawManager.RestoreFramebufferAfterReadBack()`, for a game that reads a texture's pixels
+  back itself, as with `Texture2D.GetData`. On iOS, Mac Catalyst and tvOS, call it afterwards,
+  or nothing more is drawn until the render target changes. Do that outside a
+  `CCRenderTexture`'s `Begin` and `End`: binding a render texture again clears it, unless it was
+  made with `RenderTargetUsage.PreserveContents`. On other platforms it does nothing. The engine
+  calls it after its own read-backs.
+
 ### Deprecated
 
 - `CCDirector.ResumeFromBackground` is obsolete and will be removed in 3.0. It now does the same
@@ -91,6 +100,13 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   `KeypadEnabled` got each key press one more time, game pad handlers piled up and kept nodes
   alive after they left the scene, code in `OnEnter` overrides ran again, and nodes the game had
   paused started running.
+- On iOS, Mac Catalyst and tvOS, the game keeps drawing after it saves a texture or a render
+  texture, or loads a TGA map, as a `CCTileMapAtlas` does. Reading a texture's pixels back left
+  OpenGL ES drawing to framebuffer 0, which isn't the screen on these platforms, while MonoGame
+  believed that the screen's framebuffer was still bound. So nothing more was drawn, or a debug
+  build of MonoGame threw `MonoGameGLException`, until the render target changed, as when a
+  `CCRenderTexture` begins or ends. A game that reads pixels back itself can now call
+  `CCDrawManager.RestoreFramebufferAfterReadBack` afterwards, as Added describes.
 
 ### Changed (internal)
 

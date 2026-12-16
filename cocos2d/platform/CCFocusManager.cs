@@ -66,7 +66,8 @@ public class CCFocusManager
     // The node of the item with the focus. The manager's record of it can fall behind, because an
     // item can be given the focus directly, as CCMenu.HasFocus gives it to the menu's first item,
     // or lose it. So the record counts only while its item is in the list and has the focus.
-    // Otherwise it's the first item in the list whose HasFocus is true, if there is one.
+    // Otherwise it's the first item in the list whose HasFocus is true, if there is one. When more
+    // than one item has the focus, the record wins while its item still has it.
     private LinkedListNode<ICCFocusable>? FocusedNode()
     {
         if (_Current != null && _Current.List == _FocusList && _Current.Value.HasFocus)
@@ -178,6 +179,12 @@ public class CCFocusManager
     /// lost it or was removed, the first item in the list whose <see cref="ICCFocusable.HasFocus"/>
     /// is true, as when an item is given the focus directly. Null when no item in the list has it.
     /// </summary>
+    /// <remarks>
+    /// Focus given directly counts only while the item the manager last gave the focus to doesn't
+    /// have it. If a second menu is given the focus while an item of the first still has it, both
+    /// items have the focus, and this returns the first menu's item. Take the focus from that item
+    /// first to move it to the second menu.
+    /// </remarks>
     public ICCFocusable? ItemWithFocus
     {
         get

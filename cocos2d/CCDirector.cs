@@ -1085,7 +1085,7 @@ public abstract class CCDirector
 
     protected void SetNextScene()
     {
-        Debug.Assert(_nextScene != null, "DrawScene only calls SetNextScene when there's a next scene");
+        Debug.Assert(_nextScene != null, "Update only calls SetNextScene when there's a next scene");
         bool runningIsTransition = _runningScene != null && _runningScene.IsTransition;// is CCTransitionScene;
 
         // If it is not a transition, call onExit/cleanup

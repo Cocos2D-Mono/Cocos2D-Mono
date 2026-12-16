@@ -1,12 +1,12 @@
-using System.Reflection;
 using Cocos2D;
+using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace Cocos2DMono.UnitTests;
 
 // Each test runs a scene with one layer through the shared director, and takes it off again in
-// Dispose. SetNextScene, which makes the pushed scene the running one, is protected: the game loop
-// calls it from DrawScene, which needs a graphics device.
+// Dispose. The director's Update makes the pushed scene the running one. The constructor calls it
+// while the director is paused, so that it doesn't also tick the shared scheduler.
 public class CCDirectorResumeTests : IDisposable
 {
     private readonly CCDirector _director = CCDirector.SharedDirector;
@@ -18,8 +18,9 @@ public class CCDirectorResumeTests : IDisposable
         _layer.KeypadEnabled = true;
         _scene.AddChild(_layer);
         _director.RunWithScene(_scene);
-        typeof(CCDirector).GetMethod("SetNextScene", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(_director, null);
+        _director.Pause();
+        _director.Update(new GameTime());
+        _director.Resume();
     }
 
     public void Dispose()

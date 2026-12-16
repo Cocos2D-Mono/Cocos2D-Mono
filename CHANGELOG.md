@@ -12,6 +12,23 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   its colour to its children even when `CascadeOpacityEnabled` is off, so tinting the node tints
   them too. They used to keep their own colour. A game that relied on that can turn
   `CascadeColorEnabled` off on the node.
+- **Building for iOS or Mac Catalyst with Xcode 27 needs UIKit's scene life cycle.** UIKit stops
+  an app built with the Xcode 27 SDK as it launches on iOS 27 or macOS 27, unless the app uses
+  scenes, and MonoGame makes its window without one. Make your `Program` class the scene delegate
+  as well as the app delegate: implement `IUIWindowSceneDelegate`, and from `GetConfiguration`
+  return a scene configuration whose `DelegateType` is your class, for the application role only,
+  so that an external display's scene can't take the game's one window. In `WillConnect`, for
+  that role, make the game once, set its window's `WindowScene` to the scene, and run it. When the
+  scene connects again later, set `WindowScene` and call `MakeKeyAndVisible` instead. Add an empty
+  `UIApplicationSceneManifest` to `Info.plist` as well. The test app's `Program.cs` shows how.
+  Don't give the class a `Window` property: both interfaces declare one, which .NET for iOS can't
+  register for both, so the app fails to build for a device and aborts in the simulator.
+  `CCTextFieldTTF`'s keyboard dialog works in such apps from this release on. Apple requires
+  scenes only of apps built with the Xcode 27 SDK, so apps built with Xcode 26 launch without
+  the change. Leave Mac Catalyst heads on their old app delegate for now, with no scene
+  manifest, and build them with Xcode 26: in a scene, MonoGame's window keeps the size of the
+  Mac's screen instead of the scene's. If a Mac Catalyst head shares `Program.cs` with an iOS
+  head, keep the whole old app delegate, `FinishedLaunching` included, under `#if MACCATALYST`.
 
 ### Fixed
 

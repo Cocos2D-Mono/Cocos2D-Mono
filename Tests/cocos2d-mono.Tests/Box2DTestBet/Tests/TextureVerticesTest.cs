@@ -27,6 +27,8 @@ public class TextureVerticesTest : Test
 
         //Transfer the texture data to the array
         polygonTexture.GetData(data);
+        // On OpenGL ES, reading the pixels back leaves the wrong framebuffer bound.
+        CCDrawManager.RestoreFramebufferAfterReadBack();
 
         //Find the vertices that makes up the outline of the shape in the texture
         Vertices verts = PolygonTools.CreatePolygon(data, polygonTexture.Width);

@@ -36,6 +36,13 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   counted on its `OnEnter` running when the game comes back, move that code to
   `ApplicationWillEnterForeground`.
 
+### Added
+
+- `CCDrawManager.RestoreFramebufferAfterReadBack()`, for a game that reads a texture's pixels
+  back itself, as with `Texture2D.GetData`. On iOS, Mac Catalyst and tvOS, call it afterwards,
+  or nothing more is drawn until the render target changes. On other platforms it does nothing.
+  The engine calls it after its own read-backs.
+
 ### Deprecated
 
 - `CCDirector.ResumeFromBackground` is obsolete and will be removed in 3.0. It now does the same
@@ -96,7 +103,8 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   OpenGL ES drawing to framebuffer 0, which isn't the screen on these platforms, while MonoGame
   believed that the screen's framebuffer was still bound. So nothing more was drawn, or a debug
   build of MonoGame threw `MonoGameGLException`, until the render target changed, as when a
-  `CCRenderTexture` begins or ends.
+  `CCRenderTexture` begins or ends. A game that reads pixels back itself can now call
+  `CCDrawManager.RestoreFramebufferAfterReadBack` afterwards, as Added describes.
 
 ### Changed (internal)
 

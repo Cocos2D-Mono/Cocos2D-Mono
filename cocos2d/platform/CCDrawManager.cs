@@ -1033,18 +1033,20 @@ public static class CCDrawManager
     }
 
     /// <summary>
-    /// Makes MonoGame bind the current render target's framebuffer again after a texture's pixels
-    /// were read back, as <c>Texture2D.GetData</c>, <c>SaveAsPng</c> and <c>SaveAsJpeg</c> do.
+    /// Makes MonoGame bind the right framebuffer again after a texture's pixels were read back.
+    /// Call it after your own <c>Texture2D.GetData</c>, <c>SaveAsPng</c> or <c>SaveAsJpeg</c>
+    /// calls. The engine calls it after its own, such as in <see cref="CCTexture2D.SaveAsPng"/>.
     /// </summary>
     /// <remarks>
     /// On OpenGL ES, MonoGame reads a texture back through a framebuffer of its own and then
     /// deletes it, which leaves framebuffer 0 bound. MonoGame still believes that the framebuffer
     /// it bound is bound, so it doesn't bind it again. On iOS, Mac Catalyst and tvOS the screen
-    /// isn't framebuffer 0, so drawing failed until the render target changed. Switching to another
-    /// render target and back makes MonoGame bind the right framebuffer. On the thread that draws,
-    /// that happens at once; on any other thread, the next <see cref="BeginDraw"/> does it.
+    /// isn't framebuffer 0, so nothing more is drawn until the render target changes. This switches
+    /// to another render target and back, which makes MonoGame bind the right framebuffer. On the
+    /// thread that draws, that happens at once; on any other thread, the next
+    /// <see cref="BeginDraw"/> does it. On platforms without OpenGL ES it does nothing.
     /// </remarks>
-    internal static void RestoreFramebufferAfterReadBack()
+    public static void RestoreFramebufferAfterReadBack()
     {
 #if GLES
         if (Environment.CurrentManagedThreadId == _drawThreadId)

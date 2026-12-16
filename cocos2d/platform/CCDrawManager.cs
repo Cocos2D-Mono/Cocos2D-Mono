@@ -94,7 +94,7 @@ public static class CCDrawManager
 
     private static RenderTarget2D? _renderTarget = null;
 
-#if GLES
+#if IOS
     // RestoreFramebufferAfterReadBack's state. Only the thread that draws, which BeginDraw notes,
     // may switch render targets, so a read-back on another thread leaves the switch to the next
     // BeginDraw. _rebindTarget is the render target it switches to and back from.
@@ -554,7 +554,7 @@ public static class CCDrawManager
 
         _renderTarget = null;
 
-#if GLES
+#if IOS
         DisposeRebindTarget();
 #endif
 
@@ -585,7 +585,7 @@ public static class CCDrawManager
     {
         CCGraphicsResource.DisposeAllResources();
         CCSpriteFontCache.SharedInstance.Clear();
-#if GLES
+#if IOS
         DisposeRebindTarget();
 #endif
 #if XNA
@@ -679,7 +679,7 @@ public static class CCDrawManager
             _needReinitResources = false;
         }
 
-#if GLES
+#if IOS
         _drawThreadId = Environment.CurrentManagedThreadId;
         if (_rebindRenderTargets)
         {
@@ -1044,11 +1044,18 @@ public static class CCDrawManager
     /// isn't framebuffer 0, so nothing more is drawn until the render target changes. This switches
     /// to another render target and back, which makes MonoGame bind the right framebuffer. On the
     /// thread that draws, that happens at once; on any other thread, the next
-    /// <see cref="BeginDraw"/> does it. On platforms without OpenGL ES it does nothing.
+    /// <see cref="BeginDraw"/> does it. On other platforms it does nothing: on Android the screen is
+    /// framebuffer 0, and elsewhere reading back doesn't use a framebuffer.
+    /// <para>
+    /// Switching back binds the current render target again, and MonoGame clears a render target
+    /// with <see cref="RenderTargetUsage.DiscardContents"/> as it binds it, such as a
+    /// <see cref="CCRenderTexture"/> between <see cref="CCRenderTexture.Begin"/> and
+    /// <see cref="CCRenderTexture.End"/>. So read pixels back outside those.
+    /// </para>
     /// </remarks>
     public static void RestoreFramebufferAfterReadBack()
     {
-#if GLES
+#if IOS
         if (Environment.CurrentManagedThreadId == _drawThreadId)
         {
             RebindRenderTargets();
@@ -1060,7 +1067,7 @@ public static class CCDrawManager
 #endif
     }
 
-#if GLES
+#if IOS
     private static void RebindRenderTargets()
     {
         _rebindRenderTargets = false;

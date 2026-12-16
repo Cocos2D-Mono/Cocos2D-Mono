@@ -349,7 +349,7 @@ public class CCTexture2D : CCGraphicsResource
             }
             finally
             {
-                // Saving reads the pixels back, which on OpenGL ES leaves the wrong framebuffer bound.
+                // On iOS, Mac Catalyst and tvOS, saving leaves the wrong framebuffer bound.
                 CCDrawManager.RestoreFramebufferAfterReadBack();
             }
         }
@@ -365,7 +365,7 @@ public class CCTexture2D : CCGraphicsResource
             }
             finally
             {
-                // Saving reads the pixels back, which on OpenGL ES leaves the wrong framebuffer bound.
+                // On iOS, Mac Catalyst and tvOS, saving leaves the wrong framebuffer bound.
                 CCDrawManager.RestoreFramebufferAfterReadBack();
             }
         }

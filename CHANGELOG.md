@@ -40,8 +40,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 - `CCDrawManager.RestoreFramebufferAfterReadBack()`, for a game that reads a texture's pixels
   back itself, as with `Texture2D.GetData`. On iOS, Mac Catalyst and tvOS, call it afterwards,
-  or nothing more is drawn until the render target changes. On other platforms it does nothing.
-  The engine calls it after its own read-backs.
+  or nothing more is drawn until the render target changes. Do that outside a
+  `CCRenderTexture`'s `Begin` and `End`: binding a render texture again clears it, unless it was
+  made with `RenderTargetUsage.PreserveContents`. On other platforms it does nothing. The engine
+  calls it after its own read-backs.
 
 ### Deprecated
 

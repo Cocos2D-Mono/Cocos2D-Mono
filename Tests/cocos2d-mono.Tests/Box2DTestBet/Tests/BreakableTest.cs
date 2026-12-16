@@ -84,7 +84,7 @@ public class BreakableTest : Test
 
         //Transfer the texture data to the array
         polygonTexture.GetData(data);
-        // On OpenGL ES, reading the pixels back leaves the wrong framebuffer bound.
+        // On iOS, Mac Catalyst and tvOS, reading the pixels back leaves the wrong framebuffer bound.
         CCDrawManager.RestoreFramebufferAfterReadBack();
 
         Vertices verts = PolygonTools.CreatePolygon(data, polygonTexture.Width);

@@ -42,7 +42,7 @@ public class CloneTest : Test
         Texture2D polygonTexture = CCApplication.SharedApplication.Content.Load<Texture2D>("box2d/Texture");
         uint[] data = new uint[polygonTexture.Width * polygonTexture.Height];
         polygonTexture.GetData(data);
-        // On OpenGL ES, reading the pixels back leaves the wrong framebuffer bound.
+        // On iOS, Mac Catalyst and tvOS, reading the pixels back leaves the wrong framebuffer bound.
         CCDrawManager.RestoreFramebufferAfterReadBack();
 
         Vertices verts = PolygonTools.CreatePolygon(data, polygonTexture.Width);

@@ -139,7 +139,7 @@ public class MSTerrain
         Color[] colorData = new Color[texture.Width * texture.Height];
 
         texture.GetData(colorData);
-        // On OpenGL ES, reading the pixels back leaves the wrong framebuffer bound.
+        // On iOS, Mac Catalyst and tvOS, reading the pixels back leaves the wrong framebuffer bound.
         Cocos2D.CCDrawManager.RestoreFramebufferAfterReadBack();
 
         for (int y = (int)position.Y; y < texture.Height + (int)position.Y; y++)
@@ -231,7 +231,7 @@ public class MSTerrain
         Color[] colorData = new Color[texture.Width * texture.Height];
 
         texture.GetData(colorData);
-        // On OpenGL ES, reading the pixels back leaves the wrong framebuffer bound.
+        // On iOS, Mac Catalyst and tvOS, reading the pixels back leaves the wrong framebuffer bound.
         Cocos2D.CCDrawManager.RestoreFramebufferAfterReadBack();
 
         for (int y = 0; y < texture.Height; y++)

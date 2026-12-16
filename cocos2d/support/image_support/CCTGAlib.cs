@@ -94,7 +94,7 @@ public class CCImageTGA
 			}
 			finally
 			{
-				// On OpenGL ES, reading the pixels back leaves the wrong framebuffer bound.
+				// On iOS, Mac Catalyst and tvOS, reading the pixels back leaves the wrong framebuffer bound.
 				CCDrawManager.RestoreFramebufferAfterReadBack();
 			}
 

@@ -855,21 +855,27 @@ public abstract class CCDirector
         _paused = true;
     }
 
+    /// <summary>
+    /// Resumes the director after <see cref="Pause"/>. It does the same as <see cref="Resume"/>.
+    /// </summary>
+    /// <remarks>
+    /// It used to enter the running scene again as well, with no <see cref="CCNode.OnExit"/>
+    /// first. So each call added the scene's keyboard, keypad and game pad handlers once more, ran
+    /// the code in its <see cref="CCNode.OnEnter"/> overrides again, and resumed the nodes the game
+    /// had paused.
+    /// </remarks>
+    [Obsolete("CCDirector.ResumeFromBackground is deprecated and will be removed in 3.0. Call Resume instead, which does the same.")]
     public void ResumeFromBackground()
     {
         Resume();
-        
-        if (_runningScene != null)
-        {
-            bool runningIsTransition = _runningScene is CCTransitionScene;
-            if (!runningIsTransition)
-            {
-                _runningScene.OnEnter();
-                _runningScene.OnEnterTransitionDidFinish();
-            }
-        }
     }
 
+    /// <summary>
+    /// Resumes the director after <see cref="Pause"/>, so the scheduler and actions run again at
+    /// the animation interval the director had before. Call it from the application's
+    /// <c>ApplicationWillEnterForeground</c>. The running scene stays as it was, so the nodes the
+    /// game paused itself stay paused.
+    /// </summary>
     public void Resume()
     {
         if (_needsInit)

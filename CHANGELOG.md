@@ -29,6 +29,17 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   manifest, and build them with Xcode 26: in a scene, MonoGame's window keeps the size of the
   Mac's screen instead of the scene's. If a Mac Catalyst head shares `Program.cs` with an iOS
   head, keep the whole old app delegate, `FinishedLaunching` included, under `#if MACCATALYST`.
+- **`CCDirector.ResumeFromBackground` is obsolete.** It now does the same as `Resume`, so call
+  `Resume` instead in your `AppDelegate`'s `ApplicationWillEnterForeground`, as the project
+  templates do from this release on. Until then the call gets an obsolete warning (CS0618), and
+  3.0 removes the method. It no longer enters the running scene again, so if a scene or layer
+  counted on its `OnEnter` running when the game comes back, move that code to
+  `ApplicationWillEnterForeground`.
+
+### Deprecated
+
+- `CCDirector.ResumeFromBackground` is obsolete and will be removed in 3.0. It now does the same
+  as `Resume`, so call that instead.
 
 ### Fixed
 
@@ -73,6 +84,13 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   `KeyboardInput.Show`, which shows a `UIAlertView`, and UIKit refuses that in such apps, so it
   didn't open. The engine now shows the dialog itself, with a `UIAlertController`, so MonoGame's
   `KeyboardInput.IsVisible` doesn't say when it's open on these platforms.
+- `CCDirector.ResumeFromBackground` no longer enters the running scene again. Games made from
+  the project templates call it each time they become active: on mobile when they come back
+  from the background, and on desktop when their window gets focus back. Each time, every node
+  in the scene ran `OnEnter` again, with no `OnExit`. So a node with `KeyboardEnabled` or
+  `KeypadEnabled` got each key press one more time, game pad handlers piled up and kept nodes
+  alive after they left the scene, code in `OnEnter` overrides ran again, and nodes the game had
+  paused started running.
 
 ### Changed (internal)
 

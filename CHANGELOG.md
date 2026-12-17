@@ -129,10 +129,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 ### Documentation
 
-- The README says which system frameworks a Mac Catalyst or tvOS game built from source has to
-  link itself: OpenAL, AudioToolbox and CoreAudio for tvOS, and OpenAL for Mac Catalyst.
-  MonoGame's packages add the frameworks they need, but these two targets use the fork's
-  assembly instead of a package.
+- The README says what a Mac Catalyst or tvOS game built from source adds to its own project: a
+  reference to the MonoGame fork's assembly, and Apple's OpenAL framework for the native link. A
+  MonoGame platform package would bring both, but these two targets use the fork's assembly
+  instead of a package.
 
 ### Changed (internal)
 

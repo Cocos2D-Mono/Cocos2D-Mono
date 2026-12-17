@@ -18,7 +18,10 @@
     so SDK-style consumers of the MAIN package do not import the MGCB targets
     transitively either; game projects that use the content pipeline reference
     MonoGame.Content.Builder.Task directly (standard MonoGame practice). For
-    such consumers, main and .Core behave identically today. .Core exists for
+    such consumers, main and .Core behave identically today, except on iOS:
+    the main package passes MonoGame.Framework.iOS's build/ targets on, and
+    this package's asset exclusion strips them, so an iOS game on .Core
+    references MonoGame.Framework.iOS itself (C2D-384). .Core exists for
     migration continuity from the legacy .Core.{Platform} line, and its asset
     exclusion is insurance: if a future MGCB ships buildTransitive/ targets,
     they would start flowing through the main package while remaining
@@ -68,7 +71,7 @@
     <PackageId>Cocos2D-Mono.Core</PackageId>
     <Title>Cocos2D-Mono.Core</Title>
     <Product>Cocos2D-Mono.Core</Product>
-    <Description>Cocos2D-Mono.Core is a metapackage variant of Cocos2D-Mono that excludes the MonoGame.Content.Builder.Task MSBuild target. Reference this package instead of Cocos2D-Mono if you do not use the MonoGame content pipeline. The runtime DLL (Cocos2DMono.dll) is identical - only the build-time content-pipeline flow differs.</Description>
+    <Description>Cocos2D-Mono.Core is a metapackage variant of Cocos2D-Mono that excludes the MonoGame.Content.Builder.Task MSBuild target. Reference this package instead of Cocos2D-Mono if you do not use the MonoGame content pipeline. The runtime DLL (Cocos2DMono.dll) is identical. Unlike Cocos2D-Mono, it doesn't pass on MonoGame's iOS build settings, so an iOS project that uses it references MonoGame.Framework.iOS itself.</Description>
     <PackageReleaseNotes>
 2.10.0 - Same engine as Cocos2D-Mono 2.10.0: MonoGame 3.8.6.1, CCLabel at the right size on Linux and macOS, and fixes for threading, memory, scroll views and colour, among others. A game that references MonoGame itself must move it to 3.8.6.1 too. Read the CHANGELOG's Upgrading notes before updating.
 2.9.1 - Same engine as Cocos2D-Mono 2.9.1: CCLabel works on Linux and macOS desktop again. No API changes.
@@ -93,9 +96,13 @@
 
        ExcludeAssets="build" excludes Cocos2D-Mono's build/analyzer assets
        on this edge, and NuGet propagates the exclusion down the dependency
-       chain. Today that is defense-in-depth (MGCB 3.8.4.1 ships build/ only,
-       which never flows transitively - see the header note); it becomes
-       load-bearing the day the MGCB package adds buildTransitive/ targets.
+       chain. For MGCB that is defense-in-depth today (MGCB 3.8.4.1 ships
+       build/ only, which never flows transitively - see the header note); it
+       becomes load-bearing the day the MGCB package adds buildTransitive/
+       targets. It also strips MonoGame.Framework.iOS's build/ targets, which
+       the main package passes on: they set MonoGamePlatform and add the
+       CoreAudio and AudioToolbox link flags, so an iOS game on this package
+       references MonoGame.Framework.iOS itself (C2D-384).
        ============================================================ -->
   <ItemGroup>
     <PackageReference Include="Cocos2D-Mono"

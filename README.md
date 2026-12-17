@@ -88,6 +88,29 @@ If the game builds its content with `MonoGame.Content.Builder.Task`, set `MonoGa
 
 The condition calls `GetTargetPlatformIdentifier` because the SDK sets `$(TargetPlatformIdentifier)` only after the project's own properties, so a condition on that property never matches there.
 
+The game's project also needs two things that a MonoGame platform package would bring, because the fork's assembly comes without one:
+
+- **A reference to the fork's assembly.** The engine's reference to it doesn't reach the game's compiler, so without one of its own, any code that uses a MonoGame type, such as `Game`, fails to compile.
+- **Apple's OpenAL framework**, which MonoGame's audio calls. Without it, the app's native link fails on undefined OpenAL symbols such as `_alGenSources`.
+
+```xml
+<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+  <Reference Include="MonoGame.Framework">
+    <HintPath>path/to/MonoGame/Artifacts/MonoGame.Framework/MacCatalyst/Release/MonoGame.Framework.dll</HintPath>
+  </Reference>
+</ItemGroup>
+<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tvos'">
+  <Reference Include="MonoGame.Framework">
+    <HintPath>path/to/MonoGame/Artifacts/MonoGame.Framework/tvOS/Release/MonoGame.Framework.dll</HintPath>
+  </Reference>
+</ItemGroup>
+<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst' Or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tvos'">
+  <AppBundleExtraOptions>$(AppBundleExtraOptions) -gcc_flags '-framework OpenAL'</AppBundleExtraOptions>
+</PropertyGroup>
+```
+
+`path/to/MonoGame` is the fork's checkout from step 2, where step 3 builds each platform's assembly.
+
 # Getting Started
 
 Check out the [guides](https://cocos2d-mono.dev/docs/category/getting-started)!

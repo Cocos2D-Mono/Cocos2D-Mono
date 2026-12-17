@@ -127,6 +127,13 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   returns that item, and the next move starts from it, where `FocusNextItem` used to focus the
   same item again.
 
+### Documentation
+
+- The README says what a Mac Catalyst or tvOS game built from source adds to its own project: a
+  reference to the MonoGame fork's assembly, and Apple's OpenAL framework for the native link. A
+  MonoGame platform package would bring both, but these two targets use the fork's assembly
+  instead of a package.
+
 ### Changed (internal)
 
 - CI builds the MonoGame fork for its Mac Catalyst and tvOS jobs with the same .NET SDK as the

@@ -118,6 +118,14 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   letter in the project templates' fonts, which cover only ASCII: the label can't draw its text
   with it, and would go on showing its old text. `HandleKeyboardInput`, which the field calls
   once a frame while it's being edited, applies those characters instead of reading the keyboard.
+- `CCFocusManager` keeps up with which item has the focus. Removing the item with the focus
+  takes the focus from it at once, so `ItemWithFocus` no longer returns it, and an item added
+  afterwards with the focus keeps it. So a menu given the focus before it enters a scene keeps
+  its first item's focus, even if a menu with a focused item has just left. The manager also
+  counts focus given to an item directly, as `CCMenu.HasFocus` gives it to the menu's first item,
+  when the item that the manager last gave the focus to no longer has it: `ItemWithFocus`
+  returns that item, and the next move starts from it, where `FocusNextItem` used to focus the
+  same item again.
 
 ### Changed (internal)
 

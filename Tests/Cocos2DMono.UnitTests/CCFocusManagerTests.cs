@@ -7,8 +7,8 @@ using Xunit;
 namespace Cocos2DMono.UnitTests;
 
 // Regression tests for the nullable conversion of the runtime classes (C2D-303), for the item that
-// FocusNextItem and FocusPreviousItem move the focus to (C2D-330), and for the d-pad moving the
-// focus (C2D-388).
+// FocusNextItem and FocusPreviousItem move the focus to (C2D-330), for the d-pad moving the focus
+// (C2D-388), and for the manager keeping up with which item has the focus (C2D-389).
 public class CCFocusManagerTests
 {
     private sealed class Focusable : ICCFocusable
@@ -253,6 +253,82 @@ public class CCFocusManagerTests
         {
             manager.FocusPreviousItem();
         }
+    }
+
+    [Fact]
+    public void Remove_TakesTheFocusFromTheItem_AtOnce()
+    {
+        // The removed item kept HasFocus, and ItemWithFocus went on returning it, until the focus
+        // next moved.
+        var a = new Focusable { HasFocus = true };
+        var b = new Focusable();
+        CCFocusManager manager = NewManager(a, b);
+
+        manager.Remove(a);
+
+        Assert.False(a.HasFocus);
+        Assert.Null(manager.ItemWithFocus);
+    }
+
+    [Fact]
+    public void Add_AfterTheFocusedItemIsRemoved_LetsTheNewItemKeepItsFocus()
+    {
+        // The removed item still counted as the focused one, so the new item lost its focus. A
+        // menu that enters a scene after another leaves it removes and adds items this way.
+        var a = new Focusable { HasFocus = true };
+        CCFocusManager manager = NewManager(a);
+        manager.Remove(a);
+        var b = new Focusable { HasFocus = true };
+
+        manager.Add(b);
+
+        Assert.True(b.HasFocus);
+        Assert.Same(b, manager.ItemWithFocus);
+        Assert.False(a.HasFocus);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Moving_FromAnItemGivenTheFocusDirectly_StartsFromThatItem(bool next)
+    {
+        // The manager didn't know about focus given straight to an item, so it moved as if no item
+        // had the focus, to the first or last item.
+        var a = new Focusable();
+        var b = new Focusable();
+        var c = new Focusable();
+        CCFocusManager manager = NewManager(a, b, c);
+        ICCFocusable? lost = null;
+        manager.OnFocusChanged += (prev, current) => lost = prev;
+        b.HasFocus = true;
+
+        Assert.Same(b, manager.ItemWithFocus);
+        Move(manager, next);
+
+        Assert.Same(next ? c : a, manager.ItemWithFocus);
+        Assert.False(b.HasFocus);
+        Assert.Same(b, lost);
+    }
+
+    [Fact]
+    public void FocusNextItem_AfterAMenuIsGivenTheFocus_MovesToItsSecondItem()
+    {
+        // CCMenu.HasFocus gives the menu's first item the focus directly, and the first
+        // FocusNextItem focused that same item again.
+        var first = new CCMenuItem();
+        var second = new CCMenuItem();
+        var menu = new CCMenu(first, second);
+        CCFocusManager manager = NewManager();
+        // CCMenu.OnEnter adds its items to CCFocusManager.Instance in the same way.
+        manager.Add(first);
+        manager.Add(second);
+
+        menu.HasFocus = true;
+        manager.FocusNextItem();
+
+        Assert.False(first.HasFocus);
+        Assert.True(second.HasFocus);
+        Assert.Same(second, menu.FocusedItem);
     }
 
     [Fact]

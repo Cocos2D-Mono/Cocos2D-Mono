@@ -21,26 +21,38 @@ public class CCFocusManager
     private LinkedListNode<ICCFocusable>? _Current = null;
 
     /// <summary>
-    /// Removes the given focusable node
+    /// Removes the given item. If it has the focus, it loses it, and no item has the focus until
+    /// the focus moves again or an item with the focus is added.
     /// </summary>
     /// <param name="f"></param>
     public void Remove(ICCFocusable f)
     {
-        _FocusList.Remove(f);
+        if (!_FocusList.Remove(f))
+        {
+            return;
+        }
+        if (_Current != null && _Current.List != _FocusList)
+        {
+            _Current = null;
+        }
+        if (f.HasFocus)
+        {
+            f.HasFocus = false;
+        }
     }
 
     /// <summary>
-    /// Adds the given node to the list of focus nodes. If the node has the focus, then it is
-    /// given the current focused item status. If there is already a focused item and the
-    /// given node has focus, the focus is disabled.
+    /// Adds the given item to the end of the list. If it has the focus, it becomes the item with
+    /// the focus, unless an item in the list has the focus already: then the given item loses it.
     /// </summary>
     /// <param name="f"></param>
     public void Add(ICCFocusable f)
     {
+        LinkedListNode<ICCFocusable>? focused = FocusedNode();
         LinkedListNode<ICCFocusable> i = _FocusList.AddLast(f);
         if (f.HasFocus)
         {
-            if (_Current == null)
+            if (focused == null)
             {
                 _Current = i;
             }
@@ -49,6 +61,27 @@ public class CCFocusManager
                 f.HasFocus = false;
             }
         }
+    }
+
+    // The node of the item with the focus. The manager's record of it can fall behind, because an
+    // item can be given the focus directly, as CCMenu.HasFocus gives it to the menu's first item,
+    // or lose it. So the record counts only while its item is in the list and has the focus.
+    // Otherwise it's the first item in the list whose HasFocus is true, if there is one. When more
+    // than one item has the focus, the record wins while its item still has it.
+    private LinkedListNode<ICCFocusable>? FocusedNode()
+    {
+        if (_Current != null && _Current.List == _FocusList && _Current.Value.HasFocus)
+        {
+            return _Current;
+        }
+        for (LinkedListNode<ICCFocusable>? node = _FocusList.First; node != null; node = node.Next)
+        {
+            if (node.Value.HasFocus)
+            {
+                return node;
+            }
+        }
+        return null;
     }
 
     /// <summary>
@@ -79,9 +112,9 @@ public class CCFocusManager
 
     /// <summary>
     /// Moves the focus to the next item that can receive focus, going round to the first item
-    /// after the last. With no item focused, the first item that can receive focus gets it. When
-    /// no other item can receive focus, the focus stays where it is, unless the focused item was
-    /// removed: then it loses the focus, and no item has it.
+    /// after the last. It starts from <see cref="ItemWithFocus"/>, so from an item given the focus
+    /// directly too. With no item focused, the first item that can receive focus gets it. When no
+    /// other item can receive focus, the focus stays where it is.
     /// </summary>
     public void FocusNextItem()
     {
@@ -90,9 +123,9 @@ public class CCFocusManager
 
     /// <summary>
     /// Moves the focus to the previous item that can receive focus, going round to the last item
-    /// before the first. With no item focused, the last item that can receive focus gets it. When
-    /// no other item can receive focus, the focus stays where it is, unless the focused item was
-    /// removed: then it loses the focus, and no item has it.
+    /// before the first. It starts from <see cref="ItemWithFocus"/>, so from an item given the
+    /// focus directly too. With no item focused, the last item that can receive focus gets it.
+    /// When no other item can receive focus, the focus stays where it is.
     /// </summary>
     public void FocusPreviousItem()
     {
@@ -101,27 +134,24 @@ public class CCFocusManager
 
     private void MoveFocus(bool forward)
     {
-        // A focused item that was removed is no longer in the list, so the search starts from the
-        // end of the list instead, as it does when no item has the focus.
-        LinkedListNode<ICCFocusable>? focused = _Current != null && _Current.List == _FocusList ? _Current : null;
+        LinkedListNode<ICCFocusable>? focused = FocusedNode();
         LinkedListNode<ICCFocusable>? item = FindItemToFocus(focused, forward);
-        if (item == null && focused != null)
+        if (item == null)
         {
-            // No item can receive focus, the focused one included. It keeps the focus anyway,
-            // because OnFocusChanged has no way to say that no item has it.
+            // No item can receive focus, the focused one included. The focused item, if there
+            // is one, keeps the focus anyway, because OnFocusChanged has no way to say that no
+            // item has it.
+            _Current = focused;
             return;
         }
-        ICCFocusable? lostItem = _Current?.Value;
+        ICCFocusable? lostItem = focused?.Value;
         _Current = item;
         if (lostItem != null)
         {
             lostItem.HasFocus = false;
         }
-        if (item != null)
-        {
-            item.Value.HasFocus = true;
-            OnFocusChanged?.Invoke(lostItem, item.Value);
-        }
+        item.Value.HasFocus = true;
+        OnFocusChanged?.Invoke(lostItem, item.Value);
     }
 
     /// <summary>
@@ -145,14 +175,21 @@ public class CCFocusManager
     }
 
     /// <summary>
-    /// Returns the item with the current focus. This test will create a copy 
-    /// of the master item list.
+    /// Returns the item with the focus: the one the manager last gave it to, or, if that item has
+    /// lost it or was removed, the first item in the list whose <see cref="ICCFocusable.HasFocus"/>
+    /// is true, as when an item is given the focus directly. Null when no item in the list has it.
     /// </summary>
+    /// <remarks>
+    /// Focus given directly counts only while the item the manager last gave the focus to doesn't
+    /// have it. If a second menu is given the focus while an item of the first still has it, both
+    /// items have the focus, and this returns the first menu's item. Take the focus from that item
+    /// first to move it to the second menu.
+    /// </remarks>
     public ICCFocusable? ItemWithFocus
     {
         get
         {
-            return (_Current != null ? _Current.Value : null);
+            return FocusedNode()?.Value;
         }
     }
 

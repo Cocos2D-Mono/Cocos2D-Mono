@@ -88,6 +88,19 @@ If the game builds its content with `MonoGame.Content.Builder.Task`, set `MonoGa
 
 The condition calls `GetTargetPlatformIdentifier` because the SDK sets `$(TargetPlatformIdentifier)` only after the project's own properties, so a condition on that property never matches there.
 
+The game's project also links the system frameworks that MonoGame's audio needs. MonoGame's platform packages add them, but the fork's assembly comes without a package, so add them for these two targets:
+
+```xml
+<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tvos'">
+  <AppBundleExtraOptions>$(AppBundleExtraOptions) -gcc_flags '-framework OpenAL -framework AudioToolbox -framework CoreAudio'</AppBundleExtraOptions>
+</PropertyGroup>
+<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+  <AppBundleExtraOptions>$(AppBundleExtraOptions) -gcc_flags '-framework OpenAL'</AppBundleExtraOptions>
+</PropertyGroup>
+```
+
+Without them, the app's native link fails.
+
 # Getting Started
 
 Check out the [guides](https://cocos2d-mono.dev/docs/category/getting-started)!

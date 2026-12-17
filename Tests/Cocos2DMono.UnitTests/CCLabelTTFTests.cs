@@ -18,6 +18,11 @@ public class CCLabelTTFTests
         }
     }
 
+    private sealed class LabelThatSkipsTheBaseInit : CCLabelTTF
+    {
+        public override bool Init() => true;
+    }
+
     [Fact]
     public void Constructor_WithNoArguments_RunsInitOnce()
     {
@@ -39,5 +44,18 @@ public class CCLabelTTFTests
         Assert.Equal(12f, label.FontSize);
         Assert.Equal(CCTextAlignment.Left, label.HorizontalAlignment);
         Assert.Equal(CCVerticalTextAlignment.Top, label.VerticalAlignment);
+    }
+
+    // The constructor set the alignment and the font whatever Init did. A label whose Init doesn't
+    // run the base one still starts centred and at the top, with no font.
+    [Fact]
+    public void ALabelWhoseInitSkipsTheBase_StartsCentred()
+    {
+        var label = new LabelThatSkipsTheBaseInit();
+
+        Assert.Equal(CCTextAlignment.Center, label.HorizontalAlignment);
+        Assert.Equal(CCVerticalTextAlignment.Top, label.VerticalAlignment);
+        Assert.Equal(string.Empty, label.FontName);
+        Assert.Equal(0f, label.FontSize);
     }
 }

@@ -230,9 +230,16 @@
     <PackageReference Include="MonoGame.Framework.Android" />
   </ItemGroup>
 
-  <!-- iOS -->
+  <!-- iOS. MonoGame.Framework.iOS's build/ targets set MonoGamePlatform and add the CoreAudio
+       and AudioToolbox frameworks to the native link, and an iOS app doesn't link without them.
+       A package's build assets are private by default, so those targets reached only projects
+       that reference MonoGame.Framework.iOS themselves: not the test app, which references this
+       project, nor a game that references only the Cocos2D-Mono package. Letting build assets
+       flow fixes both. Cocos2D-Mono.Core still excludes build assets on its edge to this
+       package, so a game on Core references MonoGame.Framework.iOS itself, as the Core template
+       does (C2D-384). -->
   <ItemGroup Condition="'$(TargetFramework)' == '$(Cocos2DIosTfm)'">
-    <PackageReference Include="MonoGame.Framework.iOS" />
+    <PackageReference Include="MonoGame.Framework.iOS" PrivateAssets="contentfiles;analyzers" />
   </ItemGroup>
 
   <!-- Mac Catalyst: no MonoGame NuGet package exists for this platform, so the

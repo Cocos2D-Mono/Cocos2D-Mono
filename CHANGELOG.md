@@ -52,6 +52,12 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 
 ### Fixed
 
+- An iOS game that references the `Cocos2D-Mono` package, but not `MonoGame.Framework.iOS`,
+  links. MonoGame's iOS package adds the CoreAudio and AudioToolbox frameworks to the native
+  link and sets `MonoGamePlatform` to `iOS`, but only for projects that referenced it
+  themselves, so the link stopped on undefined audio symbols. The engine now passes those
+  settings on. A game on `Cocos2D-Mono.Core` still references `MonoGame.Framework.iOS` itself,
+  as the templates do.
 - A `CCMenuItemToggle` shows the states added after it was made, with `AddSubItem` or straight
   into `SubItems`. They never became the toggle's children, so whenever one was selected the
   toggle showed nothing. The toggle now also grows to fit each new state and puts it in the

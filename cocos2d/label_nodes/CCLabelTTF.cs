@@ -12,14 +12,10 @@ public class CCLabelTTF : CCSprite, ICCLabelProtocol
     private CCSize _dimensions;
     private CCVerticalTextAlignment _vAlignment;
 
+    // CCSprite's constructor has already run Init, which gives the label no text, in Helvetica at
+    // size 12. Running it again here ran a subclass's Init override twice (C2D-403).
     public CCLabelTTF ()
     {
-        _hAlignment = CCTextAlignment.Center;
-        _vAlignment = CCVerticalTextAlignment.Top;
-        _fontName = string.Empty;
-        _fontSize = 0.0f;
-
-        Init();
     }
     
     public CCLabelTTF (string text, string fontName, float fontSize) : 

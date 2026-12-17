@@ -39,9 +39,10 @@ public class CCLayerColor : CCLayerRGBA, ICCBlendProtocol
     protected VertexPositionColor[] m_pSquareVertices = new VertexPositionColor[4];
     protected CCBlendFunc m_tBlendFunc;
 
+    // CCLayer's constructor has already run Init, which makes the layer transparent black. Running
+    // it again here ran a subclass's Init override twice (C2D-403).
     public CCLayerColor()
     {
-        Init();
     }
 
     /// <summary>

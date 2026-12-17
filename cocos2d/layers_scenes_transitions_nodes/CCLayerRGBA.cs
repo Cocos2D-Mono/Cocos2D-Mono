@@ -10,10 +10,15 @@ public class CCLayerRGBA : CCLayer, ICCRGBAProtocol
     // Copies of CCNode's fields. Layer subclasses built against earlier versions read and write
     // these by name, so they stay until 3.0. The members below override CCNode's, so every call,
     // through a CCNode or not, uses these copies.
-    protected new byte _displayedOpacity;
-    protected new byte _realOpacity;
-    protected new CCColor3B _displayedColor;
-    protected new CCColor3B _realColor;
+    //
+    // A layer starts opaque white, with cascading off. The defaults are set here, not in a
+    // constructor: CCLayer's constructor runs Init, and a constructor body here would run after it
+    // and undo what a subclass's Init set (C2D-403). When 3.0 removes these copies, CCNode's own
+    // fields need the same defaults.
+    protected new byte _displayedOpacity = 255;
+    protected new byte _realOpacity = 255;
+    protected new CCColor3B _displayedColor = CCTypes.CCWhite;
+    protected new CCColor3B _realColor = CCTypes.CCWhite;
     protected new bool _cascadeColorEnabled;
     protected new bool _cascadeOpacityEnabled;
 
@@ -84,17 +89,6 @@ public class CCLayerRGBA : CCLayer, ICCRGBAProtocol
     {
         get { return _cascadeOpacityEnabled; }
         set { _cascadeOpacityEnabled = value; }
-    }
-
-    public CCLayerRGBA()
-    {
-        _displayedOpacity = 255;
-        _realOpacity = 255;
-        _displayedColor = CCTypes.CCWhite;
-        _realColor = CCTypes.CCWhite;
-        
-        _cascadeColorEnabled = false;
-        _cascadeOpacityEnabled = false;
     }
 
     public override bool Init()

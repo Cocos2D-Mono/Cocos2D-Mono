@@ -13,9 +13,12 @@
 **Cocos2D-Mono without the MonoGame content-pipeline (MGCB) dependency.**
 
 This is the same engine as [`Cocos2D-Mono`](https://www.nuget.org/packages/Cocos2D-Mono/) — the
-runtime assembly (`Cocos2DMono.dll`) is identical. The only difference is that this package does
-not bring in `MonoGame.Content.Builder.Task`, so nothing is added to your build for the content
-pipeline.
+runtime assembly (`Cocos2DMono.dll`) is identical. This package doesn't bring in
+`MonoGame.Content.Builder.Task`, so nothing is added to your build for the content pipeline.
+
+It also leaves out MonoGame's iOS build settings, which `Cocos2D-Mono` passes on. So an iOS project
+that uses this package references `MonoGame.Framework.iOS` itself, as the Cocos2D-Mono project
+templates do, or its native link fails on undefined audio symbols.
 
 **Use this package if** you don't use the MGCB content pipeline (for example, you load assets
 yourself at runtime, or you build content by another route).

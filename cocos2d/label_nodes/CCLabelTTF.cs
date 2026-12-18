@@ -6,20 +6,18 @@ namespace Cocos2D;
 public class CCLabelTTF : CCSprite, ICCLabelProtocol
 {
     private float _fontSize;
-    private CCTextAlignment _hAlignment;
+    // Starts centred, as CCLabelTTF() used to set it before it ran Init, for a subclass whose Init
+    // doesn't run the base one (C2D-403). Init itself aligns the label left.
+    private CCTextAlignment _hAlignment = CCTextAlignment.Center;
     private string _fontName = string.Empty;
     protected string m_pString = String.Empty;
     private CCSize _dimensions;
     private CCVerticalTextAlignment _vAlignment;
 
+    // CCSprite's constructor has already run Init, which gives the label no text, in Helvetica at
+    // size 12. Running it again here ran a subclass's Init override twice (C2D-403).
     public CCLabelTTF ()
     {
-        _hAlignment = CCTextAlignment.Center;
-        _vAlignment = CCVerticalTextAlignment.Top;
-        _fontName = string.Empty;
-        _fontSize = 0.0f;
-
-        Init();
     }
     
     public CCLabelTTF (string text, string fontName, float fontSize) : 

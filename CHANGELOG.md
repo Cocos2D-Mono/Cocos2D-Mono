@@ -35,6 +35,14 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   3.0 removes the method. It no longer enters the running scene again, so if a scene or layer
   counted on its `OnEnter` running when the game comes back, move that code to
   `ApplicationWillEnterForeground`.
+- **Layer and label subclasses run their `Init` override once.** A subclass of `CCLayerColor`
+  or `CCLayerGradient`, or of `CCLabelTTF` through its constructor with no arguments, ran it
+  twice, so whatever the override added, it added twice, one copy on top of the other. Now
+  there's one copy, which changes what a game shows where the two copies showed through each
+  other, as semi-transparent sprites do. A subclass of `CCLayerRGBA` now also keeps the colour,
+  opacity and cascading that its `Init` sets, where they went back to opaque white and cascading
+  off, so one that turns colour cascading on in `Init` now tints its children. Code that worked
+  around either, such as a check that `Init` has already run, can go.
 
 ### Added
 
@@ -90,6 +98,13 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   `Init` override runs, so content that the override adds goes too; add it in the subclass's
   constructor instead. If `InitWithViewSize` is given the view's own container, the container
   stays on once, with its actions, where it used to be added a second time.
+- A subclass of `CCLayerColor` or `CCLayerGradient`, or of `CCLabelTTF` through its constructor
+  with no arguments, runs its `Init` override once. `CCLayer`'s and `CCSprite`'s constructors
+  run `Init`, and `CCLayerColor`'s and `CCLabelTTF`'s ran it again, so a subclass that adds its
+  content in `Init`, as layers ported from cocos2d-x do, got two copies of it, one drawn on top
+  of the other. A subclass of `CCLayerRGBA` also keeps the colour, opacity and cascading that
+  its `Init` sets: `CCLayerRGBA`'s constructor set them back to opaque white and cascading off
+  after `Init` had run.
 - A node with colour cascading on passes its colour to its children whether opacity cascading is
   on or not. `CCNode` and `CCLayerRGBA` passed it on only when `CascadeOpacityEnabled` was true
   as well, so setting such a node's `Color`, or tinting it with an action such as `CCTintTo`,

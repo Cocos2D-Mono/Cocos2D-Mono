@@ -12,6 +12,16 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   its colour to its children even when `CascadeOpacityEnabled` is off, so tinting the node tints
   them too. They used to keep their own colour. A game that relied on that can turn
   `CascadeColorEnabled` off on the node.
+- **Colour layers follow a parent's cascaded colour and opacity.** A `CCLayerColor` or
+  `CCLayerGradient` under a node with `CascadeColorEnabled` or `CascadeOpacityEnabled` on now
+  draws the colour and opacity it gets from that node, as sprites do, so fading or tinting the
+  node fades or tints the layer as well. It used to keep its own colour and opacity. A gradient
+  takes the tint on both of its colours. Menus and menu items cascade by default: `CCMenu`,
+  `CCMenuItemLabel`, `CCMenuItemSprite` and `CCMenuItemToggle` turn both cascades on, so a colour
+  layer added to one of them, as a background for instance, now fades and tints with it. To keep
+  a layer's own colour and opacity, add it to the cascading node's parent instead, behind the
+  node. Turning cascading off on the node also works, but on a menu it stops a fade or tint from
+  reaching the menu's items too.
 - **Building for iOS or Mac Catalyst with Xcode 27 needs UIKit's scene life cycle.** UIKit stops
   an app built with the Xcode 27 SDK as it launches on iOS 27 or macOS 27, unless the app uses
   scenes, and MonoGame makes its window without one. Make your `Program` class the scene delegate
@@ -109,6 +119,11 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   on or not. `CCNode` and `CCLayerRGBA` passed it on only when `CascadeOpacityEnabled` was true
   as well, so setting such a node's `Color`, or tinting it with an action such as `CCTintTo`,
   left its children as they were.
+- A `CCLayerColor` or `CCLayerGradient` draws the colour and opacity that a parent with
+  cascading on passes to it. Its `DisplayedColor` and `DisplayedOpacity` changed, but it went on
+  drawing its own colour, so fading out a popup that cascades its opacity left the popup's dimmed
+  backdrop in place. A gradient takes the parent's tint on both of its colours, and the fade on
+  both of its opacities.
 - On iOS, Mac Catalyst and tvOS, `CCTextFieldTTF`'s keyboard dialog opens in apps that use the
   UIKit scene life cycle, which apps built with Xcode 27 have to. The dialog came from MonoGame's
   `KeyboardInput.Show`, which shows a `UIAlertView`, and UIKit refuses that in such apps, so it

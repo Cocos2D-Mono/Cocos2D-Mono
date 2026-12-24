@@ -198,6 +198,21 @@ public class CCLayerColor : CCLayerRGBA, ICCBlendProtocol
         }
     }
 
+    // A parent that cascades its colour or opacity passes it on through these. The layer bakes its
+    // colour and opacity into its vertices, so it rebuilds them, as its own Color and Opacity
+    // setters do. Without that it went on drawing its own colour (C2D-404).
+    public override void UpdateDisplayedColor(CCColor3B parentColor)
+    {
+        base.UpdateDisplayedColor(parentColor);
+        UpdateColor();
+    }
+
+    public override void UpdateDisplayedOpacity(byte parentOpacity)
+    {
+        base.UpdateDisplayedOpacity(parentOpacity);
+        UpdateColor();
+    }
+
     #endregion
 
     public override void Draw()

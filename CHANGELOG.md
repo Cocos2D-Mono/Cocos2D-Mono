@@ -16,8 +16,12 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   `CCLayerGradient` under a node with `CascadeColorEnabled` or `CascadeOpacityEnabled` on now
   draws the colour and opacity it gets from that node, as sprites do, so fading or tinting the
   node fades or tints the layer as well. It used to keep its own colour and opacity. A gradient
-  takes the tint on both of its colours. A game that relied on the old behaviour can turn
-  cascading off on the parent.
+  takes the tint on both of its colours. Menus and menu items cascade by default: `CCMenu`,
+  `CCMenuItemLabel`, `CCMenuItemSprite` and `CCMenuItemToggle` turn both cascades on, so a colour
+  layer added to one of them, as a background for instance, now fades and tints with it. To keep
+  a layer's own colour and opacity, add it to the cascading node's parent instead, behind the
+  node. Turning cascading off on the node also works, but on a menu it stops a fade or tint from
+  reaching the menu's items too.
 - **Building for iOS or Mac Catalyst with Xcode 27 needs UIKit's scene life cycle.** UIKit stops
   an app built with the Xcode 27 SDK as it launches on iOS 27 or macOS 27, unless the app uses
   scenes, and MonoGame makes its window without one. Make your `Program` class the scene delegate

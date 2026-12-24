@@ -65,6 +65,11 @@ public class CCLayerGradient : CCLayerColor
 
     private CCColor3B _endColor;
 
+    // The colour a parent last cascaded to the layer. The start colour takes it through the
+    // displayed colour, and UpdateColor applies it to the end colour, so a tint reaches both ends
+    // (C2D-404). Whatever sets the start colour straight, dropping the tint, sets this back to white.
+    private CCColor3B _parentColor = CCTypes.CCWhite;
+
 
     public CCLayerGradient ()
     {
@@ -97,8 +102,22 @@ public class CCLayerGradient : CCLayerColor
         get { return _realColor; }
         set
         {
+            _parentColor = CCTypes.CCWhite;
             base.Color = value;
             UpdateColor();
+        }
+    }
+
+    // Setting the colour with the layer's cascading off drops a parent's tint from the start colour,
+    // as CCLayerRGBA does, so the end colour drops it too. With cascading on, the setter passes the
+    // parent's colour on through UpdateDisplayedColor, which takes it again.
+    public override CCColor3B Color
+    {
+        get { return base.Color; }
+        set
+        {
+            _parentColor = CCTypes.CCWhite;
+            base.Color = value;
         }
     }
 
@@ -185,6 +204,20 @@ public class CCLayerGradient : CCLayerColor
         return base.InitWithColor(new CCColor4B(start.R, start.G, start.B, 255));
     }
 
+    // CCLayerColor sets the start colour straight, dropping a parent's tint, so the end colour drops
+    // it too. Every InitWithColor ends up here.
+    public override bool InitWithColor(CCColor4B color, float width, float height)
+    {
+        _parentColor = CCTypes.CCWhite;
+        return base.InitWithColor(color, width, height);
+    }
+
+    public override void UpdateDisplayedColor(CCColor3B parentColor)
+    {
+        _parentColor = parentColor;
+        base.UpdateDisplayedColor(parentColor);
+    }
+
 
     protected override void UpdateColor()
     {
@@ -214,11 +247,13 @@ public class CCLayerGradient : CCLayerColor
                 A = (byte) (_startOpacity * opacityf)
             };
 
+        // The end colour takes a parent's tint the way the start colour does in
+        // CCLayerRGBA.UpdateDisplayedColor.
         var E = new CCColor4B
             {
-                R = _endColor.R,
-                G = _endColor.G,
-                B = _endColor.B,
+                R = (byte) (_endColor.R * _parentColor.R / 255.0f),
+                G = (byte) (_endColor.G * _parentColor.G / 255.0f),
+                B = (byte) (_endColor.B * _parentColor.B / 255.0f),
                 A = (byte) (_endOpacity * opacityf)
             };
 

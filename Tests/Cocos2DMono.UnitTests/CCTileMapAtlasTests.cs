@@ -35,7 +35,7 @@ public class CCTileMapAtlasTests
 
     // A 2×1 map with both tiles set. A tile's red channel is its index in the tile texture, and 0
     // means no tile.
-    private static CCImageTGA TwoTiles() => new()
+    internal static CCImageTGA TwoTiles() => new()
     {
         width = 2,
         height = 1,
@@ -61,7 +61,7 @@ public class CCTileMapAtlasTests
     // from files and gives the texture atlas a vertex buffer, which needs a graphics device. This
     // sets the fields that Create's initialisation would, for 16×16 tiles on a 64×64 texture. Then
     // it builds the quads with UpdateAtlasValues, as InitWithTileFile does.
-    private sealed class InMemoryTileMap : CCTileMapAtlas
+    internal sealed class InMemoryTileMap : CCTileMapAtlas
     {
         public InMemoryTileMap(CCImageTGA map, bool premultipliedAlpha)
         {

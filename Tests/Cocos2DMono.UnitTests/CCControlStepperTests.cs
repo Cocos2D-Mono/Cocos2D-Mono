@@ -4,9 +4,9 @@ using Xunit;
 namespace Cocos2DMono.UnitTests;
 
 // Regression tests for the stepper's size (C2D-399). Its width was the minus sprite's width plus
-// the plus sprite's height, and a plus sprite taller than the minus sprite hung below it. The
-// stepper takes only the touches inside its box, so unless the plus sprite was square, the box
-// didn't match the buttons.
+// the plus sprite's height, a plus sprite taller than the minus sprite hung below it, and scaled
+// sprites were placed by their unscaled size. The stepper takes only the touches inside its box,
+// so unless the plus sprite was square and neither was scaled, the box didn't match the buttons.
 public class CCControlStepperTests
 {
     // Each row: the minus sprite's width and height, the plus sprite's, then the stepper's size.
@@ -98,6 +98,64 @@ public class CCControlStepperTests
         Assert.Equal(51f, stepper.Value);
     }
 
+    // Each row: the minus sprite's scale across and up, the plus sprite's, then the stepper's size.
+    // Both sprites are 41 x 32 points, as in the test app.
+    public static TheoryData<float, float, float, float, float, float> ScaledSizes => new()
+    {
+        { 2, 2, 2, 2, 164, 64 },            // twice the size: the buttons overlapped
+        { 0.5f, 0.5f, 0.5f, 0.5f, 41, 16 }, // half the size, as for high-resolution art: a gap
+        { 2, 0.5f, 2, 0.5f, 164, 16 },      // stretched: the buttons overlapped
+        { 1, 1, 0.5f, 0.5f, 61.5f, 32 },    // only the plus sprite scaled: a gap after "-"
+        { -1, 1, 1, 1, 82, 32 },            // a mirrored minus sprite, drawn at its full size
+    };
+
+    [Theory]
+    [MemberData(nameof(ScaledSizes))]
+    public void ContentSize_UsesTheSizeTheSpritesAreDrawnAt(
+        float minusScaleX, float minusScaleY, float plusScaleX, float plusScaleY, float width, float height)
+    {
+        var stepper = ScaledStepper(minusScaleX, minusScaleY, plusScaleX, plusScaleY);
+
+        Assert.Equal(new CCSize(width, height), stepper.ContentSize);
+    }
+
+    [Theory]
+    [MemberData(nameof(ScaledSizes))]
+    public void ScaledButtons_SitSideBySide_FillingTheBox(
+        float minusScaleX, float minusScaleY, float plusScaleX, float plusScaleY, float width, float height)
+    {
+        var stepper = ScaledStepper(minusScaleX, minusScaleY, plusScaleX, plusScaleY);
+        CCRect minus = stepper.MinusSprite.BoundingBox;
+        CCRect plus = stepper.PlusSprite.BoundingBox;
+        CCRect buttons = minus.Union(plus);
+
+        Assert.Equal(minus.MaxX, plus.MinX, 3);
+        Assert.Equal((0f, 0f, width, height), (buttons.MinX, buttons.MinY, buttons.MaxX, buttons.MaxY));
+    }
+
+    // Taps near the corners and in the middle of each button, as it's drawn, step that way, and
+    // taps just past the buttons' right and top edges do nothing.
+    [Theory]
+    [MemberData(nameof(ScaledSizes))]
+    public void Taps_StepOnlyOnTheScaledButtons(
+        float minusScaleX, float minusScaleY, float plusScaleX, float plusScaleY, float width, float height)
+    {
+        var stepper = ScaledStepper(minusScaleX, minusScaleY, plusScaleX, plusScaleY);
+        CCRect minus = stepper.MinusSprite.BoundingBox;
+        CCRect plus = stepper.PlusSprite.BoundingBox;
+
+        foreach (float across in new[] { 0.1f, 0.5f, 0.9f })
+        {
+            foreach (float up in new[] { 0.1f, 0.5f, 0.9f })
+            {
+                Assert.Equal(49f, ValueAfterTap(stepper, At(minus, across, up)));
+                Assert.Equal(51f, ValueAfterTap(stepper, At(plus, across, up)));
+            }
+        }
+        Assert.Equal(50f, ValueAfterTap(stepper, new CCPoint(width + 1, height / 2)));
+        Assert.Equal(50f, ValueAfterTap(stepper, new CCPoint(width / 2, height + 1)));
+    }
+
     // A stepper made from two sprites with no texture, at value 50, so that both buttons step.
     private static CCControlStepper Stepper(float minusWidth, float minusHeight, float plusWidth, float plusHeight)
     {
@@ -106,6 +164,30 @@ public class CCControlStepperTests
         var stepper = new CCControlStepper(minus, plus);
         stepper.Value = 50;
         return stepper;
+    }
+
+    // The same, from the test app's 41 x 32 point sprites drawn at the given scales.
+    private static CCControlStepper ScaledStepper(float minusScaleX, float minusScaleY, float plusScaleX, float plusScaleY)
+    {
+        var minus = new CCSprite { ContentSize = new CCSize(41, 32), ScaleX = minusScaleX, ScaleY = minusScaleY };
+        var plus = new CCSprite { ContentSize = new CCSize(41, 32), ScaleX = plusScaleX, ScaleY = plusScaleY };
+        var stepper = new CCControlStepper(minus, plus);
+        stepper.Value = 50;
+        return stepper;
+    }
+
+    // The point a given share of the way across and up a rectangle.
+    private static CCPoint At(CCRect rect, float across, float up)
+    {
+        return new CCPoint(rect.MinX + rect.Size.Width * across, rect.MinY + rect.Size.Height * up);
+    }
+
+    // Taps the stepper at a point in its own space, at value 50, and returns its value afterwards.
+    private static float ValueAfterTap(CCControlStepper stepper, CCPoint point)
+    {
+        stepper.Value = 50;
+        Tap(stepper, point.X, point.Y);
+        return stepper.Value;
     }
 
     // Taps the stepper at a point in its own space. As the touch dispatcher does, it ends the touch

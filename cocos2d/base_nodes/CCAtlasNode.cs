@@ -27,6 +27,10 @@ public class CCAtlasNode : CCNode, ICCTextureProtocol
     // This varible is only used for CCLabelAtlas FPS display. So plz don't modify its value.
     protected bool m_bIgnoreContentScaleFactor;
 
+    // The colour that a parent with colour cascading on last passed to this node. It's kept so that
+    // the premultiplied colour can be worked out again when the displayed opacity changes (C2D-392).
+    private CCColor3B _parentColor = CCTypes.CCWhite;
+
     public CCTextureAtlas TextureAtlas
     {
         get { return m_pTextureAtlas; }
@@ -66,15 +70,13 @@ public class CCAtlasNode : CCNode, ICCTextureProtocol
         {
             base.Opacity = value;
 
-            // special opacity for premultiplied textures
+            // special opacity for premultiplied textures. This keeps a tint that a parent passed
+            // down, as sprites do. Setting Color here dropped it (C2D-392).
             if (m_bIsOpacityModifyRGB)
             {
-                Color = m_tColorUnmodified;
+                UpdatePremultipliedColor();
             }
-            else
-            {
-                UpdateAtlasValues();
-            }
+            UpdateAtlasValues();
         }
     }
 
@@ -90,18 +92,71 @@ public class CCAtlasNode : CCNode, ICCTextureProtocol
         }
         set
         {
-            var tmp = value;
             m_tColorUnmodified = value;
 
-            if (m_bIsOpacityModifyRGB)
-            {
-                tmp.R = (byte) (value.R * _displayedOpacity / 255);
-                tmp.G = (byte) (value.G * _displayedOpacity / 255);
-                tmp.B = (byte) (value.B * _displayedOpacity / 255);
-            }
-            base.Color = tmp;
+            // The node's own colour replaces a tint that its parent passed down, as it does for
+            // sprites. If the node cascades its colour, base.Color passes the parent's colour in again.
+            _parentColor = CCTypes.CCWhite;
+            base.Color = m_bIsOpacityModifyRGB ? Premultiplied(value) : value;
             UpdateAtlasValues();
         }
+    }
+
+    // A parent that cascades its colour or opacity passes it on through these. The node bakes its
+    // colour and opacity into its quads, so it recolours them. Without that it went on drawing its
+    // own colour (C2D-392).
+    public override void UpdateDisplayedColor(CCColor3B parentColor)
+    {
+        _parentColor = parentColor;
+        base.UpdateDisplayedColor(parentColor);
+        UpdateQuadColors();
+    }
+
+    public override void UpdateDisplayedOpacity(byte parentOpacity)
+    {
+        base.UpdateDisplayedOpacity(parentOpacity);
+        if (m_bIsOpacityModifyRGB)
+        {
+            UpdatePremultipliedColor();
+        }
+        UpdateQuadColors();
+    }
+
+    // The colour scaled by the displayed opacity, for a texture with premultiplied alpha.
+    private CCColor3B Premultiplied(CCColor3B color)
+    {
+        return new CCColor3B(
+            (byte) (color.R * _displayedOpacity / 255),
+            (byte) (color.G * _displayedOpacity / 255),
+            (byte) (color.B * _displayedOpacity / 255));
+    }
+
+    // Works the colour out again after the displayed opacity changes: the node's own colour scaled
+    // by the new opacity, then tinted by its parent's colour, as base.UpdateDisplayedColor tints it.
+    private void UpdatePremultipliedColor()
+    {
+        _realColor = Premultiplied(m_tColorUnmodified);
+        _displayedColor.R = (byte) (_realColor.R * _parentColor.R / 255.0f);
+        _displayedColor.G = (byte) (_realColor.G * _parentColor.G / 255.0f);
+        _displayedColor.B = (byte) (_realColor.B * _parentColor.B / 255.0f);
+    }
+
+    // Writes the displayed colour and opacity into the quads, as UpdateAtlasValues does, without
+    // building them again: a tile map released with ReleaseMap has nothing left to build them from,
+    // and a fade does this every frame.
+    private void UpdateQuadColors()
+    {
+        var color = new CCColor4B(_displayedColor.R, _displayedColor.G, _displayedColor.B, _displayedOpacity);
+        CCRawList<CCV3F_C4B_T2F_Quad> quads = m_pTextureAtlas.m_pQuads;
+        CCV3F_C4B_T2F_Quad[] elements = quads.Elements;
+        for (int i = 0, count = quads.count; i < count; i++)
+        {
+            elements[i].TopLeft.Colors = color;
+            elements[i].TopRight.Colors = color;
+            elements[i].BottomLeft.Colors = color;
+            elements[i].BottomRight.Colors = color;
+        }
+        m_pTextureAtlas.Dirty = true;
     }
 
     private void UpdateOpacityModifyRgb()

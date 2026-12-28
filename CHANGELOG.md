@@ -22,6 +22,16 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   a layer's own colour and opacity, add it to the cascading node's parent instead, behind the
   node. Turning cascading off on the node also works, but on a menu it stops a fade or tint from
   reaching the menu's items too.
+- **Atlas labels and tile maps follow a parent's cascaded colour and opacity.** A `CCLabelAtlas`
+  or `CCTileMapAtlas` under a node with `CascadeColorEnabled` or `CascadeOpacityEnabled` on now
+  draws the colour and opacity it gets from that node, as sprites do. It used to keep its own
+  colour and opacity. Menu items cascade both by default, so the label of a `CCMenuItemAtlasFont`,
+  or a `CCLabelAtlas` given to a `CCMenuItemLabel`, now takes the item's `Color`, and fades and
+  tints with the menu. To give such a label its own colour, set the colour on the label instead
+  of on the item. A game's own `CCAtlasNode` subclass gets the displayed colour and opacity on
+  every quad when such a parent changes them. To keep quads of different colours, override
+  `UpdateDisplayedColor` and `UpdateDisplayedOpacity`, call the base method, then build the quads
+  again, with `UpdateAtlasValues` for instance.
 - **Building for iOS or Mac Catalyst with Xcode 27 needs UIKit's scene life cycle.** UIKit stops
   an app built with the Xcode 27 SDK as it launches on iOS 27 or macOS 27, unless the app uses
   scenes, and MonoGame makes its window without one. Make your `Program` class the scene delegate
@@ -124,6 +134,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   drawing its own colour, so fading out a popup that cascades its opacity left the popup's dimmed
   backdrop in place. A gradient takes the parent's tint on both of its colours, and the fade on
   both of its opacities.
+- A `CCLabelAtlas` or `CCTileMapAtlas` draws the colour and opacity that a parent with cascading
+  on passes to it. Its `DisplayedColor` and `DisplayedOpacity` changed, but it went on drawing its
+  own colour, so fading or tinting a menu left an atlas label in it as it was. It also keeps its
+  parent's tint when its own `Opacity` changes, as a sprite does.
 - On iOS, Mac Catalyst and tvOS, `CCTextFieldTTF`'s keyboard dialog opens in apps that use the
   UIKit scene life cycle, which apps built with Xcode 27 have to. The dialog came from MonoGame's
   `KeyboardInput.Show`, which shows a `UIAlertView`, and UIKit refuses that in such apps, so it

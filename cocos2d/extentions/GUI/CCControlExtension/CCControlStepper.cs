@@ -36,6 +36,11 @@ public class CCControlStepper : CCControl
     protected float _value;
     protected bool _wraps;
 
+    // Where a touch moves from "-" to "+": the minus button's width when the stepper was laid
+    // out. A sprite's scale can change later, as with a CCScaleTo pulse, but the buttons stay
+    // where they were put, so the split stays with them (C2D-399).
+    private float _minusWidth;
+
     public CCControlStepper()
     {
         // Callers using this constructor call InitWithMinusSpriteAndPlusSprite straight after
@@ -179,6 +184,7 @@ public class CCControlStepper : CCControl
             CCSize minusSize = DrawnSize(minusSprite);
             CCSize plusSize = DrawnSize(plusSprite);
             float height = Math.Max(minusSize.Height, plusSize.Height);
+            _minusWidth = minusSize.Width;
 
             // Add the minus components
             _minusSprite = minusSprite;
@@ -334,7 +340,7 @@ public class CCControlStepper : CCControl
         if (IsTouchInside(pTouch))
         {
             CCPoint location = GetTouchLocation(pTouch);
-            bool isDownStep = (location.X < DrawnSize(_minusSprite).Width);
+            bool isDownStep = (location.X < _minusWidth);
             float stepValue = (isDownStep ? (0.0f - _stepValue) : _stepValue);
             Value = _value + stepValue;
             if (OnStep != null)
@@ -350,8 +356,7 @@ public class CCControlStepper : CCControl
 
     protected void UpdateLayoutUsingTouchLocation(CCPoint location)
     {
-        float minusWidth = DrawnSize(_minusSprite).Width;
-        if (location.X < minusWidth
+        if (location.X < _minusWidth
             && _value > _minimumValue)
         {
             _touchedPart = CCControlStepperPart.PartMinus;
@@ -359,7 +364,7 @@ public class CCControlStepper : CCControl
             _minusSprite.Color = CCTypes.CCGray;
             _plusSprite.Color = CCTypes.CCWhite;
         }
-        else if (location.X >= minusWidth
+        else if (location.X >= _minusWidth
                  && _value < _maximumValue)
         {
             _touchedPart = CCControlStepperPart.PartPlus;

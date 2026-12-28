@@ -156,6 +156,39 @@ public class CCControlStepperTests
         Assert.Equal(50f, ValueAfterTap(stepper, new CCPoint(width / 2, height + 1)));
     }
 
+    // A game can scale a button sprite after making the stepper, as with a CCScaleTo pulse when
+    // it's pressed. The buttons stay where they were laid out, so the split between them has to
+    // stay too: it moved with the minus sprite's scale, and taps near it stepped the wrong way.
+    [Theory]
+    [InlineData(1.25f)]
+    [InlineData(0.75f)]
+    public void Taps_SplitWhereTheButtonsWereLaidOut_WhenTheMinusSpriteIsScaledLater(float scale)
+    {
+        var stepper = Stepper(41, 32, 41, 32);
+        stepper.MinusSprite.Scale = scale;
+
+        // A tenth, half and nine tenths of the way across each half of the stepper.
+        foreach (float across in new[] { 0.1f, 0.5f, 0.9f })
+        {
+            Assert.Equal(49f, ValueAfterTap(stepper, new CCPoint(41 * across, 16)));
+            Assert.Equal(51f, ValueAfterTap(stepper, new CCPoint(41 + 41 * across, 16)));
+        }
+    }
+
+    // While a touch is held, the button it will step with is darkened, which used the same split.
+    // The points are on the minus and the plus button as they're drawn, at either scale.
+    [Theory]
+    [InlineData(1.25f)]
+    [InlineData(0.75f)]
+    public void Press_DarkensTheButtonUnderIt_WhenTheMinusSpriteIsScaledLater(float scale)
+    {
+        var stepper = Stepper(41, 32, 41, 32);
+        stepper.MinusSprite.Scale = scale;
+
+        Assert.Equal((true, false), DarkenedWhilePressed(stepper, new CCPoint(35, 16)));
+        Assert.Equal((false, true), DarkenedWhilePressed(stepper, new CCPoint(47, 16)));
+    }
+
     // A stepper made from two sprites with no texture, at value 50, so that both buttons step.
     private static CCControlStepper Stepper(float minusWidth, float minusHeight, float plusWidth, float plusHeight)
     {
@@ -194,12 +227,31 @@ public class CCControlStepperTests
     // only if the stepper claims it when it begins.
     private static void Tap(CCControlStepper stepper, float x, float y)
     {
-        CCPoint world = stepper.ConvertToWorldSpace(new CCPoint(x, y));
-        // A touch's point has y down from the top of the window, and Location turns it round.
-        var touch = new CCTouch(1, world.X, CCDirector.SharedDirector.WinSize.Height - world.Y);
+        CCTouch touch = Touch(stepper, x, y);
         if (stepper.TouchBegan(touch))
         {
             stepper.TouchEnded(touch);
         }
+    }
+
+    // Begins a touch at a point in the stepper's own space, at value 50, and returns whether the
+    // minus and the plus button are darkened while it's held, then ends the touch.
+    private static (bool Minus, bool Plus) DarkenedWhilePressed(CCControlStepper stepper, CCPoint point)
+    {
+        stepper.Value = 50;
+        CCTouch touch = Touch(stepper, point.X, point.Y);
+        Assert.True(stepper.TouchBegan(touch));
+        var darkened = (stepper.MinusSprite.Color.Equals(CCTypes.CCGray),
+                        stepper.PlusSprite.Color.Equals(CCTypes.CCGray));
+        stepper.TouchEnded(touch);
+        return darkened;
+    }
+
+    // A touch at a point in the stepper's own space.
+    private static CCTouch Touch(CCControlStepper stepper, float x, float y)
+    {
+        CCPoint world = stepper.ConvertToWorldSpace(new CCPoint(x, y));
+        // A touch's point has y down from the top of the window, and Location turns it round.
+        return new CCTouch(1, world.X, CCDirector.SharedDirector.WinSize.Height - world.Y);
     }
 }

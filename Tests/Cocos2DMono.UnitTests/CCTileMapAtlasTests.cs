@@ -6,7 +6,9 @@ namespace Cocos2DMono.UnitTests;
 
 // CCAtlasNode's Color and Opacity setters rebuild a tile map's quads with UpdateAtlasValues.
 // CCTileMapAtlas recorded each tile's quad there with Dictionary.Add, so every pass after the one
-// that built the map threw ArgumentException for a tile that pass had added (C2D-313).
+// that built the map threw ArgumentException for a tile that pass had added (C2D-313). After
+// ReleaseMap there was no map left to rebuild them from, so both setters threw
+// NullReferenceException (C2D-391).
 public class CCTileMapAtlasTests
 {
     [Theory]
@@ -33,6 +35,48 @@ public class CCTileMapAtlasTests
         Assert.Equal(EveryCorner(new CCColor4B(rgb, rgb, rgb, 128)), CornerColors(map));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Color_SetAfterReleaseMap_TintsEveryTile(bool premultipliedAlpha)
+    {
+        var map = new InMemoryTileMap(TwoTiles(), premultipliedAlpha);
+        map.ReleaseMap();
+
+        map.Color = new CCColor3B(255, 0, 0);
+
+        Assert.Equal(EveryCorner(new CCColor4B(255, 0, 0, 255)), CornerColors(map));
+    }
+
+    [Theory]
+    [InlineData(false, 255)]
+    [InlineData(true, 128)]
+    public void Opacity_SetAfterReleaseMap_FadesEveryTile(bool premultipliedAlpha, byte rgb)
+    {
+        var map = new InMemoryTileMap(TwoTiles(), premultipliedAlpha);
+        map.ReleaseMap();
+
+        map.Opacity = 128;
+
+        Assert.Equal(EveryCorner(new CCColor4B(rgb, rgb, rgb, 128)), CornerColors(map));
+    }
+
+    // A released map's quads still show the map as it was released, so only their colour changes:
+    // each tile keeps its place and its picture.
+    [Fact]
+    public void ColorAndOpacity_SetAfterReleaseMap_KeepEachTilesPlaceAndPicture()
+    {
+        var map = new InMemoryTileMap(TwoTiles(), premultipliedAlpha: true);
+        List<(CCVertex3F Place, CCTex2F Picture)> before = CornerPlacesAndPictures(map);
+        map.ReleaseMap();
+
+        map.Color = new CCColor3B(255, 0, 0);
+        map.Opacity = 128;
+
+        Assert.Equal(before, CornerPlacesAndPictures(map));
+        Assert.Null(map.TGAInfo); // and the map stays released
+    }
+
     // A 2×1 map with both tiles set. A tile's red channel is its index in the tile texture, and 0
     // means no tile.
     internal static CCImageTGA TwoTiles() => new()
@@ -55,6 +99,21 @@ public class CCTileMapAtlasTests
             colors.AddRange([quad.TopLeft.Colors, quad.TopRight.Colors, quad.BottomLeft.Colors, quad.BottomRight.Colors]);
         }
         return colors;
+    }
+
+    private static List<(CCVertex3F Place, CCTex2F Picture)> CornerPlacesAndPictures(CCTileMapAtlas map)
+    {
+        var corners = new List<(CCVertex3F, CCTex2F)>();
+        CCRawList<CCV3F_C4B_T2F_Quad> quads = map.TextureAtlas.m_pQuads;
+        for (int i = 0; i < quads.Count; i++)
+        {
+            CCV3F_C4B_T2F_Quad quad = quads[i];
+            foreach (CCV3F_C4B_T2F corner in new[] { quad.TopLeft, quad.TopRight, quad.BottomLeft, quad.BottomRight })
+            {
+                corners.Add((corner.Vertices, corner.TexCoords));
+            }
+        }
+        return corners;
     }
 
     // Stands in for a map made with CCTileMapAtlas.Create, which loads the map and the tile texture

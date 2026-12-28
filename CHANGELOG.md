@@ -138,6 +138,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   on passes to it. Its `DisplayedColor` and `DisplayedOpacity` changed, but it went on drawing its
   own colour, so fading or tinting a menu left an atlas label in it as it was. It also keeps its
   parent's tint when its own `Opacity` changes, as a sprite does.
+- A `CCTileMapAtlas` released with `ReleaseMap` takes a new `Color` or `Opacity`. Both setters
+  built every tile's quad again from the map that `ReleaseMap` drops, so they threw
+  `NullReferenceException`, and fading or tinting the map with an action such as `CCFadeTo` or
+  `CCTintTo` did too.
 - On iOS, Mac Catalyst and tvOS, `CCTextFieldTTF`'s keyboard dialog opens in apps that use the
   UIKit scene life cycle, which apps built with Xcode 27 have to. The dialog came from MonoGame's
   `KeyboardInput.Show`, which shows a `UIAlertView`, and UIKit refuses that in such apps, so it

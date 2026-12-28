@@ -28,7 +28,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   colour and opacity. Menu items cascade both by default, so the label of a `CCMenuItemAtlasFont`,
   or a `CCLabelAtlas` given to a `CCMenuItemLabel`, now takes the item's `Color`, and fades and
   tints with the menu. To give such a label its own colour, set the colour on the label instead
-  of on the item.
+  of on the item. A game's own `CCAtlasNode` subclass gets the displayed colour and opacity on
+  every quad when such a parent changes them. To keep quads of different colours, override
+  `UpdateDisplayedColor` and `UpdateDisplayedOpacity`, call the base method, then build the quads
+  again, with `UpdateAtlasValues` for instance.
 - **Building for iOS or Mac Catalyst with Xcode 27 needs UIKit's scene life cycle.** UIKit stops
   an app built with the Xcode 27 SDK as it launches on iOS 27 or macOS 27, unless the app uses
   scenes, and MonoGame makes its window without one. Make your `Program` class the scene delegate

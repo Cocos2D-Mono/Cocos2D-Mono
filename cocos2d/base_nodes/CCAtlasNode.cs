@@ -143,8 +143,9 @@ public class CCAtlasNode : CCNode, ICCTextureProtocol
 
     // Writes the displayed colour and opacity into the quads, as UpdateAtlasValues does, without
     // building them again: a tile map released with ReleaseMap has nothing left to build them from,
-    // and a fade does this every frame.
-    private void UpdateQuadColors()
+    // and a fade does this every frame. CCTileMapAtlas also uses it for a released map's own Color
+    // and Opacity (C2D-391).
+    private protected void UpdateQuadColors()
     {
         var color = new CCColor4B(_displayedColor.R, _displayedColor.G, _displayedColor.B, _displayedOpacity);
         CCRawList<CCV3F_C4B_T2F_Quad> quads = m_pTextureAtlas.m_pQuads;

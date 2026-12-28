@@ -164,8 +164,14 @@ public class CCTileMapAtlas : CCAtlasNode
 
     public override void UpdateAtlasValues()
     {
-        Debug.Assert(_tgaInfo != null, "tgaInfo must be non-nil");
-        Debug.Assert(m_pPosToAtlasIndex != null, "posToAtlasIndex must be non-nil");
+        // ReleaseMap drops the map, so there's nothing to build the quads from. They still show the
+        // map as it was released, and SetTile can't change them any more, so only their colour can
+        // change. The Color and Opacity setters come here, and they threw (C2D-391).
+        if (_tgaInfo == null || m_pPosToAtlasIndex == null)
+        {
+            UpdateQuadColors();
+            return;
+        }
 
         int total = 0;
 

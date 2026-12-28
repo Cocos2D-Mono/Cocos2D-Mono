@@ -170,10 +170,15 @@ public class CCControlStepper : CCControl
             _wraps = false;
             IgnoreAnchorPointForPosition = false;
 
+            // The two buttons sit side by side, with their middles on the stepper's middle row.
+            // The stepper is as wide as both and as tall as the taller one, so its box, which
+            // takes its touches, is where they are. Its width added the plus sprite's height, and
+            // a plus sprite taller than the minus sprite hung below the box (C2D-399).
+            float height = Math.Max(minusSprite.ContentSize.Height, plusSprite.ContentSize.Height);
+
             // Add the minus components
             _minusSprite = minusSprite;
-            _minusSprite.Position = new CCPoint(minusSprite.ContentSize.Width / 2,
-                                                minusSprite.ContentSize.Height / 2);
+            _minusSprite.Position = new CCPoint(minusSprite.ContentSize.Width / 2, height / 2);
             AddChild(_minusSprite);
 
             _minusLabel = new CCLabelTTF("-", ControlStepperLabelFont, 38);
@@ -185,8 +190,7 @@ public class CCControlStepper : CCControl
             // Add the plus components 
             _plusSprite = plusSprite;
             _plusSprite.Position =
-                new CCPoint(minusSprite.ContentSize.Width + plusSprite.ContentSize.Width / 2,
-                            minusSprite.ContentSize.Height / 2);
+                new CCPoint(minusSprite.ContentSize.Width + plusSprite.ContentSize.Width / 2, height / 2);
             AddChild(_plusSprite);
 
             _plusLabel = new CCLabelTTF("+", ControlStepperLabelFont, 38);
@@ -195,9 +199,7 @@ public class CCControlStepper : CCControl
             _plusSprite.AddChild(_plusLabel);
 
             // Defines the content size
-            CCRect maxRect = CCControlUtils.CCRectUnion(_minusSprite.BoundingBox, _plusSprite.BoundingBox);
-            ContentSize = new CCSize(_minusSprite.ContentSize.Width + _plusSprite.ContentSize.Height,
-                                     maxRect.Size.Height);
+            ContentSize = new CCSize(minusSprite.ContentSize.Width + plusSprite.ContentSize.Width, height);
             return true;
         }
         Debug.Fail("CCControl.Init can't fail.");

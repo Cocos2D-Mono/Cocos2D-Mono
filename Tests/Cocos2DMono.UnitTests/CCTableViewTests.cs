@@ -4,7 +4,7 @@ using Xunit;
 namespace Cocos2DMono.UnitTests;
 
 // Regression tests for the scroll views' nullable conversion (C2D-305), and for table views that
-// are set up more than once (C2D-359).
+// are set up more than once (C2D-359, C2D-402).
 public class CCTableViewTests
 {
     // A table view's only child is its container, which holds the cells.
@@ -30,6 +30,30 @@ public class CCTableViewTests
         public void TableCellWillRecycle(CCTableView table, CCTableViewCell cell) { }
         public void ScrollViewDidScroll(CCScrollView view) { }
         public void ScrollViewDidZoom(CCScrollView view) { }
+    }
+
+    // Records each cell the table says it'll recycle, with the cell's index and parent then.
+    private sealed class RecycleRecorder : ICCTableViewDelegate
+    {
+        public readonly List<(CCTableViewCell Cell, int Index, CCNode? Parent)> Recycled = new();
+        public void TableCellTouched(CCTableView table, CCTableViewCell cell) { }
+        public void TableCellHighlight(CCTableView table, CCTableViewCell cell) { }
+        public void TableCellUnhighlight(CCTableView table, CCTableViewCell cell) { }
+        public void TableCellWillRecycle(CCTableView table, CCTableViewCell cell) =>
+            Recycled.Add((cell, cell.Index, cell.Parent));
+        public void ScrollViewDidScroll(CCScrollView view) { }
+        public void ScrollViewDidZoom(CCScrollView view) { }
+    }
+
+    // The delegate heard about each of the table's three cells while it was still in the
+    // container, with its index, as ReloadData tells it.
+    private static void AssertTheDelegateHeardAboutEachCell(
+        RecycleRecorder recorder, CCNode[] cells, CCNode container)
+    {
+        Assert.Equal(3, recorder.Recycled.Count);
+        Assert.All(cells, cell => Assert.Contains(recorder.Recycled, r => ReferenceEquals(r.Cell, cell)));
+        Assert.All(recorder.Recycled, r => Assert.Same(container, r.Parent));
+        Assert.Equal(new[] { 0, 1, 2 }, recorder.Recycled.Select(r => r.Index).Order());
     }
 
     [Fact]
@@ -106,5 +130,65 @@ public class CCTableViewTests
         Assert.Same(container, table.Container);
         AssertTheContainerIsTheOnlyChild(table);
         Assert.Equal(1, container.NumberOfRunningActions());
+    }
+
+    // Set up again, a table first takes out the cells it was showing, as ReloadData does. It
+    // used to forget them without taking them out, so they stayed in their container, and its
+    // delegate didn't hear about them.
+    [Theory]
+    [InlineData("its own container")]
+    [InlineData("a new container")]
+    [InlineData("no container")]
+    public void InitWithViewSize_OnABuiltTable_TakesOutTheCellsItWasShowing(string given)
+    {
+        var table = new CCTableView(new ThreeCells(), new CCSize(50, 60));
+        var recorder = new RecycleRecorder();
+        table.Delegate = recorder;
+        CCNode oldContainer = table.Container;
+        CCNode[] shown = oldContainer.Children!.ToArray();
+        CCNode? container = given switch
+        {
+            "its own container" => oldContainer,
+            "a new container" => new CCNode(),
+            _ => null,
+        };
+
+        table.InitWithViewSize(new CCSize(50, 60), container);
+
+        Assert.Equal(3, shown.Length);
+        Assert.All(shown, cell => Assert.Null(cell.Parent));
+        Assert.Equal(0, table.Container.ChildrenCount);
+        AssertTheDelegateHeardAboutEachCell(recorder, shown, oldContainer);
+    }
+
+    // Set up again with its own container, the table laid out its next cells over the ones it
+    // had forgotten, which stayed in the container: six cells for a table of three.
+    [Fact]
+    public void ReloadData_AfterSettingUpAgainWithTheTablesOwnContainer_ShowsOneSetOfCells()
+    {
+        var table = new CCTableView(new ThreeCells(), new CCSize(50, 60));
+
+        table.InitWithViewSize(new CCSize(50, 60), table.Container);
+        table.ReloadData();
+
+        Assert.Equal(3, table.Container.ChildrenCount);
+    }
+
+    // ReloadData takes its cells out, telling the delegate first, and the data source gets them
+    // back from DequeueCell. Setting a table up again now shares that code.
+    [Fact]
+    public void ReloadData_RecyclesTheCellsItWasShowing()
+    {
+        var table = new CCTableView(new ThreeCells(), new CCSize(50, 60));
+        var recorder = new RecycleRecorder();
+        table.Delegate = recorder;
+        CCNode[] shown = table.Container.Children!.ToArray();
+
+        table.ReloadData();
+
+        AssertTheDelegateHeardAboutEachCell(recorder, shown, table.Container);
+        CCNode[] reloaded = table.Container.Children!.ToArray();
+        Assert.Equal(3, reloaded.Length);
+        Assert.All(shown, cell => Assert.Contains(cell, reloaded));
     }
 }

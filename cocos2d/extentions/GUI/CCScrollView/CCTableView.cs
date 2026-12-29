@@ -159,8 +159,20 @@ public class CCTableView : CCScrollView, ICCScrollViewDelegate
     [MemberNotNull(nameof(_cellsPositions), nameof(_cellsUsed), nameof(_cellsFreed), nameof(_indices))]
     public new bool InitWithViewSize(CCSize size, CCNode? container)
     {
+        // When the table is set up again, it first takes out the cells it's showing, as
+        // ReloadData does. The lists below start empty, so it would lose track of them, and
+        // given its own container, which it keeps, they stayed in it under the next
+        // ReloadData's cells (C2D-402). _cellsUsed is null until the first InitWithViewSize.
+        CCArrayForObjectSorting? cellsUsed = _cellsUsed;
+        if (cellsUsed != null)
+        {
+            RecycleCellsInUse();
+        }
+
         if (base.InitWithViewSize(size, container))
         {
+            // The lists start empty, so DequeueCell doesn't hand out the cells freed above, and
+            // the data source makes new ones.
             _cellsPositions = new List<float>();
             _cellsUsed = new CCArrayForObjectSorting();
             _cellsFreed = new CCArrayForObjectSorting();
@@ -201,6 +213,19 @@ public class CCTableView : CCScrollView, ICCScrollViewDelegate
     {
         _oldDirection = CCScrollViewDirection.None;
 
+        RecycleCellsInUse();
+
+        _updateCellPositions();
+        _updateContentSize();
+        if (_dataSource.NumberOfCellsInTableView(this) > 0)
+        {
+            ScrollViewDidScroll(this);
+        }
+    }
+
+    // Takes each cell in use out of the container and frees it, telling the delegate first.
+    private void RecycleCellsInUse()
+    {
         foreach (CCTableViewCell cell in _cellsUsed)
         {
             if (_tableViewDelegate != null)
@@ -218,13 +243,6 @@ public class CCTableView : CCScrollView, ICCScrollViewDelegate
 
         _indices.Clear();
         _cellsUsed = new CCArrayForObjectSorting();
-
-        _updateCellPositions();
-        _updateContentSize();
-        if (_dataSource.NumberOfCellsInTableView(this) > 0)
-        {
-            ScrollViewDidScroll(this);
-        }
     }
 
     /**

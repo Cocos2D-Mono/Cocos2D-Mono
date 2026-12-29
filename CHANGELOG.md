@@ -134,7 +134,10 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   scroll. A subclass that passes a size to the base constructor is set up again after its
   `Init` override runs, so content that the override adds goes too; add it in the subclass's
   constructor instead. If `InitWithViewSize` is given the view's own container, the container
-  stays on once, with its actions, where it used to be added a second time.
+  stays on once, with its actions, where it used to be added a second time. A table view set up
+  again with `InitWithViewSize` also takes out the cells it was showing, telling its delegate
+  with `TableCellWillRecycle` first, as `ReloadData` does. Given its own container, it used to
+  leave them in it, and the next `ReloadData` laid out a second set over them.
 - A subclass of `CCLayerColor` or `CCLayerGradient`, or of `CCLabelTTF` through its constructor
   with no arguments, runs its `Init` override once. `CCLayer`'s and `CCSprite`'s constructors
   run `Init`, and `CCLayerColor`'s and `CCLabelTTF`'s ran it again, so a subclass that adds its

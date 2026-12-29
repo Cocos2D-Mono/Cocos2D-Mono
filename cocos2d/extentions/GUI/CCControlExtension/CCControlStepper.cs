@@ -36,6 +36,11 @@ public class CCControlStepper : CCControl
     protected float _value;
     protected bool _wraps;
 
+    // Where a touch moves from "-" to "+": the minus button's width when the stepper was laid
+    // out. A sprite's scale can change later, as with a CCScaleTo pulse, but the buttons stay
+    // where they were put, so the split stays with them (C2D-399).
+    private float _minusWidth;
+
     public CCControlStepper()
     {
         // Callers using this constructor call InitWithMinusSpriteAndPlusSprite straight after
@@ -170,10 +175,20 @@ public class CCControlStepper : CCControl
             _wraps = false;
             IgnoreAnchorPointForPosition = false;
 
+            // The two buttons sit side by side, with their middles on the stepper's middle row,
+            // each taking the room its sprite is drawn in, scale included. The stepper is as wide
+            // as both and as tall as the taller one, so its box, which takes its touches, is
+            // where they are. Its width added the plus sprite's height, a plus sprite taller than
+            // the minus sprite hung below the box, and scaled sprites were placed by their
+            // unscaled size, so they overlapped or left gaps (C2D-399).
+            CCSize minusSize = DrawnSize(minusSprite);
+            CCSize plusSize = DrawnSize(plusSprite);
+            float height = Math.Max(minusSize.Height, plusSize.Height);
+            _minusWidth = minusSize.Width;
+
             // Add the minus components
             _minusSprite = minusSprite;
-            _minusSprite.Position = new CCPoint(minusSprite.ContentSize.Width / 2,
-                                                minusSprite.ContentSize.Height / 2);
+            _minusSprite.Position = new CCPoint(minusSize.Width / 2, height / 2);
             AddChild(_minusSprite);
 
             _minusLabel = new CCLabelTTF("-", ControlStepperLabelFont, 38);
@@ -184,9 +199,7 @@ public class CCControlStepper : CCControl
 
             // Add the plus components 
             _plusSprite = plusSprite;
-            _plusSprite.Position =
-                new CCPoint(minusSprite.ContentSize.Width + plusSprite.ContentSize.Width / 2,
-                            minusSprite.ContentSize.Height / 2);
+            _plusSprite.Position = new CCPoint(minusSize.Width + plusSize.Width / 2, height / 2);
             AddChild(_plusSprite);
 
             _plusLabel = new CCLabelTTF("+", ControlStepperLabelFont, 38);
@@ -195,13 +208,19 @@ public class CCControlStepper : CCControl
             _plusSprite.AddChild(_plusLabel);
 
             // Defines the content size
-            CCRect maxRect = CCControlUtils.CCRectUnion(_minusSprite.BoundingBox, _plusSprite.BoundingBox);
-            ContentSize = new CCSize(_minusSprite.ContentSize.Width + _plusSprite.ContentSize.Height,
-                                     maxRect.Size.Height);
+            ContentSize = new CCSize(minusSize.Width + plusSize.Width, height);
             return true;
         }
         Debug.Fail("CCControl.Init can't fail.");
         return false;
+    }
+
+    // The size a button sprite is drawn at: its content size times its scale. A negative scale
+    // mirrors a sprite without changing its size.
+    private static CCSize DrawnSize(CCSprite sprite)
+    {
+        return new CCSize(sprite.ContentSize.Width * Math.Abs(sprite.ScaleX),
+                          sprite.ContentSize.Height * Math.Abs(sprite.ScaleY));
     }
 
     public virtual void SetValueWithSendingEvent(float value, bool send)
@@ -321,7 +340,7 @@ public class CCControlStepper : CCControl
         if (IsTouchInside(pTouch))
         {
             CCPoint location = GetTouchLocation(pTouch);
-            bool isDownStep = (location.X < _minusSprite.ContentSize.Width);
+            bool isDownStep = (location.X < _minusWidth);
             float stepValue = (isDownStep ? (0.0f - _stepValue) : _stepValue);
             Value = _value + stepValue;
             if (OnStep != null)
@@ -337,7 +356,7 @@ public class CCControlStepper : CCControl
 
     protected void UpdateLayoutUsingTouchLocation(CCPoint location)
     {
-        if (location.X < _minusSprite.ContentSize.Width
+        if (location.X < _minusWidth
             && _value > _minimumValue)
         {
             _touchedPart = CCControlStepperPart.PartMinus;
@@ -345,7 +364,7 @@ public class CCControlStepper : CCControl
             _minusSprite.Color = CCTypes.CCGray;
             _plusSprite.Color = CCTypes.CCWhite;
         }
-        else if (location.X >= _minusSprite.ContentSize.Width
+        else if (location.X >= _minusWidth
                  && _value < _maximumValue)
         {
             _touchedPart = CCControlStepperPart.PartPlus;

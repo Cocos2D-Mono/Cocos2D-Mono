@@ -63,6 +63,15 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
   opacity and cascading that its `Init` sets, where they went back to opaque white and cascading
   off, so one that turns colour cascading on in `Init` now tints its children. Code that worked
   around either, such as a check that `Init` has already run, can go.
+- **A `CCControlStepper` is as wide as its two buttons.** Its width was the minus sprite's width
+  plus the plus sprite's height, so unless the plus sprite was square, its `ContentSize` didn't
+  match its buttons, and they weren't centred on its position. Now it's as wide as both and as
+  tall as the taller one, with both centred on its position. With 41 × 32 point sprites, as
+  in the test app, the stepper gets 9 points wider, and at the same position its buttons are
+  drawn 4.5 points further left. With scaled sprites, the layout and the stepper's size now use
+  the size they're drawn at, so the buttons no longer overlap or leave a gap. A layout that
+  places things by a stepper's `ContentSize` moves with it, and code that made up for the old
+  size or offset can go. Unscaled square sprites of the same height are drawn as before.
 
 ### Added
 
@@ -108,6 +117,14 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 - A `CCControlColourPicker` builds its sprite sheet and its two pickers once. Its constructor
   built them a second time, and `Create` a third. The earlier copies stayed in the scene, drawn
   under the last one, and their pickers stayed registered for touches.
+- A tap on the right part of a `CCControlStepper`'s "+" button steps up. The stepper takes only
+  the touches inside its box, and its width was the minus sprite's width plus the plus sprite's
+  height. So with a plus sprite wider than it is tall, those taps did nothing, and with one
+  taller than it is wide, taps to the right of "+" stepped up. A plus sprite taller than the
+  minus sprite also hung below the box, so taps on its bottom did nothing, and scaled sprites
+  were placed by their unscaled size, so taps near their edges went to the wrong button or to
+  none. The stepper is now as wide as both buttons and as tall as the taller one, at the size
+  they're drawn, with both centred in it.
 - A new `CCScrollView` or `CCTableView` has one child, its container. Each was set up more
   than once as it was made, and each time added a container, so the earlier ones stayed on it,
   empty: one on a scroll view and two on a table view. A scroll view made with no arguments

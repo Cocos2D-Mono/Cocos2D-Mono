@@ -20,7 +20,6 @@ public class OrientationTest : CCLayer
             case 0:
                 {
                     Orientation1 pRet = new Orientation1();
-                    pRet.Init();
                     return pRet;
                 }
             default:

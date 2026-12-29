@@ -9,7 +9,6 @@ public class TableViewTestLayer : CCLayer, ICCTableViewDataSource, ICCTableViewD
     {
         var pScene = new CCScene();
         var pLayer = new TableViewTestLayer();
-        pLayer.Init();
         pScene.AddChild(pLayer);
         CCDirector.SharedDirector.ReplaceScene(pScene);
     }

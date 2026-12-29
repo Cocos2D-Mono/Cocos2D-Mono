@@ -9,10 +9,6 @@ namespace tests;
 
 public class Bug624Layer : BugsTestBaseLayer
 {
-    public Bug624Layer() 
-    {
-        Init();
-    }
     public override bool Init()
     {
         if (base.Init())
@@ -80,11 +76,6 @@ public class Bug624Layer2 : BugsTestBaseLayer
     public virtual void didAccelerate(CCAcceleration pAccelerationValue)
     {
         CCLog.Log("Layer2 accel");
-    }
-
-    public Bug624Layer2()
-    {
-        Init();
     }
 
     //LAYER_NODE_FUNC(Bug624Layer2);

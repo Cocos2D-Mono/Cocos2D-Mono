@@ -19,7 +19,7 @@ public class BugsTestBaseLayer : CCLayer
         CCMenuItemFont pMainItem = new CCMenuItemFont("Back",
             backCallback);
         pMainItem.Position = new CCPoint(s.Width - 50, 25);
-        CCMenu pMenu = new CCMenu(pMainItem, null);
+        CCMenu pMenu = new CCMenu(pMainItem);
         pMenu.Position = new CCPoint(0, 0);
         AddChild(pMenu);
     }

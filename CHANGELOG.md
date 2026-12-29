@@ -216,6 +216,12 @@ The project follows [Semantic Versioning](https://semver.org/) where practical.
 - `CCControlUtils.CCRectUnion`, the internal helper that buttons, sliders and steppers use to
   size themselves, returns the union's correct origin. It put the largest x where the smallest
   y belongs, but its callers read only the size, so nothing a game sees changes.
+- The test app's bug scenes open again. Each crashed as it opened: their Back menu kept the
+  `null` that ends the list of items in the cocos2d-x original, and `CCMenu` failed on it. Bug
+  458's scene also passed itself to a menu item as its disabled image, which made the layer a
+  child of its own menu. The bug, orientation and table view scenes and the third scene test
+  layer build their content once: they called `Init` again after `CCLayer`'s constructor had
+  run it. Bug 350's scene shows its image.
 
 ## 2.10.0 - 2026-12-04
 

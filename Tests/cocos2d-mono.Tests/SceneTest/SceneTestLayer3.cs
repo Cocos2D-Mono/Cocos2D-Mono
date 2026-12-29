@@ -10,11 +10,6 @@ public class SceneTestLayer3 : CCLayerColor
 {
     string s_pPathGrossini = "Images/grossini";
 
-    public SceneTestLayer3()
-    {
-        Init();
-    }
-
     public override bool Init()
     {
         InitWithColor(new CCColor4B(0, 0, 255, 255));
